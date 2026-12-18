@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{t:page.teacher}}</title>
+  <link rel="manifest" href="/manifest-teacher.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{t:page.teacher_short}}">
+  <meta name="theme-color" content="#3b5bdb">
+  <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+  <link rel="icon" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/common.css">
+  <link rel="stylesheet" href="/static/teacher.css">
+</head>
+<body>
+  <header class="appbar">
+    <a href="#/" class="brand">🎯 {{t:app.name}}</a>
+    <span class="spacer"></span>
+    <span id="who" class="muted small"></span>
+  </header>
+  <div id="offline" class="offline-bar hidden">{{t:page.offline}}</div>
+  <main id="view"></main>
+  <div id="modal" class="modal hidden"></div>
+  <script type="module" src="/static/teacher.js"></script>
+</body>
+</html>

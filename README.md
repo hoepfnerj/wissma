@@ -1,0 +1,200 @@
+# wissma
+
+*[Deutsche Version](README.de.md)*
+
+Quick multiple-choice rounds in class: the teacher sends a question to all
+student iPads at once, sees live progress and the answer distribution, and
+decides when to reveal the correct answer and explanation. No sign-in, no app
+store, no personal data.
+
+* **Students** — `https://<host>/` (installed as a home-screen web app)
+* **Teachers** — `https://<host>/t`
+* **Admin** — `https://<host>/admin` (create teachers, hand out setup codes)
+
+## How it works
+
+| Who | One-time setup | Every lesson |
+|---|---|---|
+| Admin | Create teacher on `/admin` → give them the setup link/code | – |
+| Teacher | Open setup link on own device(s). Create a course → shows join code, e.g. `K7P4` | Overview → **▶ Start lesson** |
+| Student | Open `<host>/j/K7P4` in Safari → Share → *Add to Home Screen* → open the icon. Gets a fun nickname automatically | Open the wissma icon – the question appears by itself |
+
+* A device can be in several courses (different teachers/subjects). Already
+  installed? In the app: **+ Join course** → code.
+* Prepared questions are shuffled per device; quick rounds (A–D, True/False)
+  keep the order because the question is on the board.
+* A round ends when the time is up, all connected devices answered, or the
+  teacher ends it. **Next question ▶** also works while a round is running
+  (forces all iPads to the next question).
+* Default time per question: 1 minute (selectable). **⏸ Pause** freezes the
+  countdown of the running question on all iPads (answers are still
+  accepted); **▶ Resume** lets it continue. **+30 s** works while paused too.
+* The teacher screen always highlights the correct answer (and shows the
+  explanation once the round is over). **Reveal** reveals the answer and,
+  if present, the explanation on the student iPads. Note: don't mirror the
+  teacher screen to the projector during a round.
+* **Points & leaderboard:** one point per correct answer in a
+  *revealed* round, summed over all lessons of the course (quick rounds count
+  once the teacher marks the correct letter). Only when the **last question of
+  the set** is revealed, the leaderboard appears below the
+  answers; ranks 1–3 get a gold, silver or bronze crown (ties share a rank).
+  In a running lesson the teacher can show / hide the leaderboard on all
+  iPads at any time with **🏆 Show / Hide leaderboard** (top bar);
+  revealing the last question switches it on automatically.
+  Device IDs are never sent to other students; only nicknames are visible.
+* **Deleting a student:** course page → "Delete", or click the name chip in
+  the live view. Removes the iPad from the course and deletes its answers and
+  points in that course (also from past reports). It can rejoin with the code
+  and then starts from 0.
+* Results: report per lesson, **CSV** download (Excel-ready: `;`-separated in
+  German, `,`-separated in English) and **Print / PDF** via the browser's
+  print dialog.
+
+### Courses, dates, past lessons
+* A course has a subject (e.g. "English") and a class (e.g. "7c"); the name
+  defaults to "English 7c" and can be changed. Subject and grade (leading
+  number of the class, "7c" → 7) are filled into the AI prompt as [SUBJECT]
+  and [GRADE]; [TOPIC] is left for the teacher.
+* Question sets belong to a course and have an optional lesson date. They are
+  sorted by date; today's set is highlighted.
+* Starting a lesson preselects today's set of that course (else the last used
+  one). Using an older set in class sets its date to today (`WISSMA_TZ`,
+  default `Europe/Berlin`).
+* Past lessons are listed on the course page (5 per page). When a course is deleted, its
+  reports stay under "Lessons of deleted courses", its sets under "Question
+  sets without a course".
+
+### Question input
+* **Form**: Enter jumps to the next field; Enter on the last field creates a
+  new question. iPad dictation (🎤 on the keyboard) works in all fields.
+* **Text / paste**: one block per question, blank line between questions:
+  ```
+  ? What is the unit of force?
+  + Newton
+  - Joule
+  - Watt
+  > 1 N = 1 kg·m/s²
+  ```
+* **✨ Copy AI prompt** copies a prompt for ChatGPT & co. that returns
+  exactly this format.
+
+### Language
+The whole application is available in **German** (default) and **English**.
+Only the admin can change it, for everyone at once: `/admin` →
+*Application language*. It applies to the teacher and student
+pages, the admin page, error messages, the CSV export (German: `;` and
+decimal comma, English: `,` and decimal point), the AI prompt and the
+True/False quick round. Pages that are already open switch on their next
+reload. Nicknames are English in both languages; existing question sets and
+past results are not translated.
+
+## Run locally
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt          # Windows
+# .venv/bin/pip install -r requirements.txt            # Linux/macOS
+.venv/Scripts/uvicorn app.main:create_app --factory --reload --host 0.0.0.0 --port 8000
+```
+
+The admin token is created on first start in `data/admin_token.txt` (or set
+`WISSMA_ADMIN_TOKEN`). Open `http://localhost:8000/admin`.
+
+To test with real iPads on the local network use `http://<pc-ip>:8000/` –
+note that "Add to Home Screen" as a standalone app and the clipboard need
+HTTPS, so for full testing use the VPS.
+
+## Tests
+
+```bash
+.venv/Scripts/pip install -r requirements-dev.txt
+.venv/Scripts/python -m pytest -q                 # API + realtime flow
+.venv/Scripts/python tests/e2e_browser.py         # headless Edge/Chrome, screenshots in tests/screens/
+```
+
+## Docker / Docker Compose
+
+```bash
+docker compose up -d --build              # app on http://localhost:8000
+docker compose exec wissma cat data/admin_token.txt   # admin token
+docker compose logs -f wissma
+```
+
+Data (SQLite + admin token) lives in the named volume `wissma-data`, so it
+survives rebuilds. Optional settings in a `.env` file next to the compose file:
+
+```ini
+WISSMA_TZ=Europe/Berlin
+WISSMA_ADMIN_TOKEN=          # fixed admin token instead of the generated one
+WISSMA_PORT=8000             # on a server behind Caddy: 127.0.0.1:8000
+WISSMA_DOMAIN=wissma.example.de
+```
+
+With a public domain pointing to the server (ports 80/443 open), start the
+bundled Caddy for automatic HTTPS: `docker compose --profile https up -d --build`.
+Backup: `docker compose exec wissma python -c "import sqlite3; sqlite3.connect('data/wissma.db').backup(sqlite3.connect('data/backup.db'))"`
+and copy `data/backup.db` out with `docker compose cp wissma:/app/data/backup.db .`.
+
+## Deploy (VPS, 1 vCPU / 2 GB is plenty)
+
+```bash
+sudo useradd --system --home /opt/wissma wissma
+sudo git clone <repo> /opt/wissma        # or copy the folder
+cd /opt/wissma
+sudo python3 -m venv .venv && sudo .venv/bin/pip install -r requirements.txt
+sudo mkdir -p data && sudo chown -R wissma:wissma /opt/wissma
+sudo cp deploy/wissma.service /etc/systemd/system/ && sudo systemctl enable --now wissma
+# Caddy (https://caddyserver.com/docs/install): put deploy/Caddyfile into /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+sudo cat /opt/wissma/data/admin_token.txt   # admin token
+```
+
+* Run **one** uvicorn worker only (live state is in memory).
+* Backup: `sqlite3 data/wissma.db ".backup /backup/wissma-$(date +%F).db"` (cron).
+* A server restart ends running lessons; all answers given so far are kept.
+
+## Privacy
+
+Students have no accounts; devices are identified by a random ID and a
+generated nickname (adjective + animal from curated, non-offensive lists).
+No tracking, no third-party services. Host in the EU.
+Past lessons (rounds, answers) are deleted automatically after one year
+(checked at startup and daily; `WISSMA_RETENTION_DAYS`, default 365). Points
+earned in deleted lessons disappear from the leaderboard as well.
+
+## Structure
+
+```
+app/main.py       HTTP API, WebSockets, pages, CSV export
+app/live.py       running lessons: rounds, timer, answers, push to devices
+app/db.py         SQLite schema
+app/nicknames.py  nickname word lists
+app/i18n.py       app language (settings table) + server-side texts (errors, CSV, page titles)
+static/           student.*, teacher.*, admin.html, qformat.js (question text format),
+                  i18n.js (all UI texts, de + en)
+tests/            pytest flow tests, browser E2E
+deploy/           systemd unit, Caddyfile
+```
+
+## Not yet implemented (ideas)
+Local-AI wrong-answer suggestions (Ollama), images/formulas in questions,
+sharing question sets between teachers, Jamf web-clip rollout, direct PDF
+download.
+
+## Prebuilt Docker image
+Every push to `main` builds an image for amd64 and arm64 and publishes it to
+GitHub Container Registry (`.github/workflows/docker.yml`). On any host:
+```
+docker run -d --name wissma --restart unless-stopped -p 8000:8000 \
+  -v wissma-data:/app/data ghcr.io/<owner>/wissma:latest
+docker exec wissma cat data/admin_token.txt
+```
+Or with compose: put `WISSMA_IMAGE=ghcr.io/<owner>/wissma:latest` in `.env`,
+then `docker compose pull && docker compose up -d`.
+Update: `docker compose pull && docker compose up -d` (data stays in the volume).
+
+## License
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, modify and share for
+any **non-commercial** purpose (including schools and other public or
+charitable institutions). Commercial use is not permitted.
+The software is provided **as is, without any warranty or liability**.

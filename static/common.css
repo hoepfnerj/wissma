@@ -1,0 +1,140 @@
+:root {
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --text: #1f2633;
+  --muted: #6b7385;
+  --line: #e1e5ee;
+  --primary: #3b5bdb;
+  --primary-dark: #2f49b0;
+  --ok: #2b9348;
+  --ok-bg: #e6f6ea;
+  --bad: #d64545;
+  --bad-bg: #fdecec;
+  --warn: #e8890c;
+  --radius: 14px;
+  /* All answer options share one colour (no colour-coding of A/B/C/D). */
+  --opt-0: var(--primary);
+  --opt-1: var(--primary);
+  --opt-2: var(--primary);
+  --opt-3: var(--primary);
+  --opt-4: var(--primary);
+  --opt-5: var(--primary);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3 { margin: 0 0 .5em; line-height: 1.2; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0 0 .8em; }
+a { color: var(--primary); }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+.hidden { display: none !important; }
+.row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.row.end { justify-content: flex-end; }
+.spacer { flex: 1; }
+.stack > * + * { margin-top: .8rem; }
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(20, 30, 60, .08);
+  padding: 1.1rem 1.2rem;
+}
+
+button, .btn {
+  font: inherit;
+  border: 0;
+  border-radius: 10px;
+  padding: .6rem 1rem;
+  background: #e8ecf6;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) { button:hover, .btn:hover { filter: brightness(.96); } }  /* no sticky hover on iPad */
+button:disabled { opacity: .45; cursor: default; filter: none; }
+button.primary, .btn.primary { background: var(--primary); color: #fff; }
+@media (hover: hover) { button.primary:hover { background: var(--primary-dark); } }
+button.danger { background: var(--bad-bg); color: var(--bad); }
+button.ok { background: var(--ok); color: #fff; }
+button.ghost { background: transparent; }
+button.big { font-size: 1.15rem; padding: .8rem 1.4rem; }
+button.icon { padding: .4rem .6rem; min-height: 36px; }
+
+input, textarea, select {
+  font: inherit;
+  width: 100%;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: .55rem .75rem;
+  background: #fff;
+  color: var(--text);
+}
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); }
+textarea { resize: vertical; }
+label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .25rem; }
+
+.code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .12em;
+  font-weight: 700;
+}
+
+.badge {
+  display: inline-block;
+  padding: .1rem .55rem;
+  border-radius: 999px;
+  background: #e8ecf6;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.badge.live { background: var(--ok); color: #fff; }
+
+.dot { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; background: var(--bad); }
+.dot.on { background: var(--ok); }
+
+.letter {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; flex: 0 0 2rem;
+  border-radius: 8px; color: #fff; font-weight: 700;
+}
+.c0 { --c: var(--opt-0); } .c1 { --c: var(--opt-1); } .c2 { --c: var(--opt-2); }
+.c3 { --c: var(--opt-3); } .c4 { --c: var(--opt-4); } .c5 { --c: var(--opt-5); }
+.letter { background: var(--c, var(--primary)); }
+
+#toasts {
+  position: fixed; left: 50%; bottom: calc(1.2rem + var(--safe-bottom));
+  transform: translateX(-50%); z-index: 100;
+  display: flex; flex-direction: column; gap: .5rem; align-items: center;
+}
+.toast {
+  background: #1f2633; color: #fff; padding: .6rem 1.1rem; border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.2); transition: opacity .4s;
+}
+.toast.error { background: var(--bad); }
+.toast.ok { background: var(--ok); }
+.toast.hide { opacity: 0; }
+
+.offline-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  background: var(--warn); color: #fff; text-align: center;
+  padding: calc(.3rem + var(--safe-top)) .5rem .3rem; font-size: .9rem;
+}

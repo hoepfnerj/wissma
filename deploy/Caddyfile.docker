@@ -1,0 +1,7 @@
+# Used by docker-compose (profile "https"). The domain comes from WISSMA_DOMAIN.
+# Caddy obtains and renews the HTTPS certificate automatically; WebSockets
+# are proxied out of the box.
+{$WISSMA_DOMAIN} {
+	encode gzip
+	reverse_proxy wissma:8000
+}
