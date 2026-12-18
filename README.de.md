@@ -201,12 +201,6 @@ docker run -d --name wissma --restart unless-stopped -p 8000:8000 \
   -v wissma-data:/app/data ghcr.io/hoepfnerj/wissma:latest
 docker exec wissma cat data/admin_token.txt
 ```
-Das Repository ist privat, damit auch das Image. Auf jedem Host einmal anmelden
-(Passwort = Personal Access Token nur mit dem Recht `read:packages`,
-GitHub → Settings → Developer settings → Tokens (classic)):
-```
-docker login ghcr.io -u hoepfnerj
-```
 Oder mit Compose: `WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest` in `.env`
 eintragen, dann `docker compose pull && docker compose up -d`.
 Update: `docker compose pull && docker compose up -d` (Daten bleiben im Volume).
