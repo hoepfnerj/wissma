@@ -186,10 +186,16 @@ Every push to `main` builds an image for amd64 and arm64 and publishes it to
 GitHub Container Registry (`.github/workflows/docker.yml`). On any host:
 ```
 docker run -d --name wissma --restart unless-stopped -p 8000:8000 \
-  -v wissma-data:/app/data ghcr.io/<owner>/wissma:latest
+  -v wissma-data:/app/data ghcr.io/hoepfnerj/wissma:latest
 docker exec wissma cat data/admin_token.txt
 ```
-Or with compose: put `WISSMA_IMAGE=ghcr.io/<owner>/wissma:latest` in `.env`,
+The repository is private, so the image is private too. Log in once on every
+host (password = a personal access token with only the `read:packages` scope,
+GitHub → Settings → Developer settings → Tokens (classic)):
+```
+docker login ghcr.io -u hoepfnerj
+```
+Or with compose: put `WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest` in `.env`,
 then `docker compose pull && docker compose up -d`.
 Update: `docker compose pull && docker compose up -d` (data stays in the volume).
 

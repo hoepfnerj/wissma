@@ -5,7 +5,7 @@
 services:
   wissma:
     build: .
-    # Set WISSMA_IMAGE=ghcr.io/<owner>/wissma:latest in .env to use the published image
+    # Set WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest in .env to use the published image
     image: ${WISSMA_IMAGE:-wissma}
     restart: unless-stopped
     environment:
