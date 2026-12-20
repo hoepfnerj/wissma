@@ -8,6 +8,13 @@ Verteilung der Antworten und entscheidet selbst, wann die richtige Antwort und
 die Erklärung aufgelöst werden. Keine Anmeldung, kein App Store, keine
 personenbezogenen Daten.
 
+<table>
+<tr>
+<td valign="top"><b>Lehrkraft-Ansicht</b><br>Startet die Fragen, sieht live, wer geantwortet hat, die Antwortverteilung, die Erklärung und die Schülergeräte.<br><br><img src="docs/teacher-live.de.png" alt="Lehrkraft-Ansicht" width="640"></td>
+<td valign="top"><b>Schüleransicht (iPad)</b><br>Zeigt nur die Frage und die Antwortknöpfe; nach der Auflösung das Ergebnis, die Erklärung und die Rangliste.<br><br><img src="docs/student-ipad.de.png" alt="Schüleransicht (iPad)" width="300"></td>
+</tr>
+</table>
+
 * **Schülerinnen und Schüler** — `https://<host>/` (als Web-App auf dem Home-Bildschirm installiert)
 * **Lehrkräfte** — `https://<host>/t`
 * **Admin** — `https://<host>/admin` (Schulen und ihre Lehrkräfte anlegen, Einrichtungs-Codes ausgeben)
@@ -126,6 +133,7 @@ pip install -r requirements-dev.txt        # im aktivierten .venv
 python -m pytest -q                        # API + Echtzeit-Ablauf
 python tests/e2e_browser.py                # Headless Edge/Chrome/Chromium, Screenshots in tests/screens/
                                            # (Browser nicht im PATH? WISSMA_BROWSER=<Pfad zur Programmdatei> setzen)
+python tests/make_screenshots.py            # erzeugt die README-Screenshots in docs/ (de + en)
 ```
 
 ## Docker / Docker Compose

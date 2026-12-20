@@ -7,6 +7,13 @@ student iPads at once, sees live progress and the answer distribution, and
 decides when to reveal the correct answer and explanation. No sign-in, no app
 store, no personal data.
 
+<table>
+<tr>
+<td valign="top"><b>Teacher view</b><br>Starts the questions, sees live who has answered, the answer distribution, the explanation and the student devices.<br><br><img src="docs/teacher-live.en.png" alt="Teacher view" width="640"></td>
+<td valign="top"><b>Student view (iPad)</b><br>Shows only the question and the answer buttons; after the reveal the result, the explanation and the leaderboard.<br><br><img src="docs/student-ipad.en.png" alt="Student view (iPad)" width="300"></td>
+</tr>
+</table>
+
 * **Students** — `https://<host>/` (installed as a home-screen web app)
 * **Teachers** — `https://<host>/t`
 * **Admin** — `https://<host>/admin` (create schools and their teachers, hand out setup codes)
@@ -119,6 +126,7 @@ pip install -r requirements-dev.txt        # inside the activated .venv
 python -m pytest -q                        # API + realtime flow
 python tests/e2e_browser.py                # headless Edge/Chrome/Chromium, screenshots in tests/screens/
                                            # (browser not on PATH? set WISSMA_BROWSER=<path to the executable>)
+python tests/make_screenshots.py            # regenerates the README screenshots in docs/ (de + en)
 ```
 
 ## Docker / Docker Compose
