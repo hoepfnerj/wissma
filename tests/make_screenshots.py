@@ -60,7 +60,7 @@ def one_language(cdp, lang):
     studs = []
     for i in range(2):
         p = e2e.Page(cdp, f"student{i}-{lang}", 820, 1180, mobile=True)
-        p.goto(f"/j/{course['join_code']}")
+        p.goto(f"/join/{course['join_code']}")
         studs.append(p)
     t = e2e.Page(cdp, f"teacher-{lang}", 1280, 860)
     t.goto("/teacher")

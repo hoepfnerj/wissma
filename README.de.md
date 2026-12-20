@@ -25,7 +25,7 @@ personenbezogenen Daten.
 |---|---|---|
 | Admin | Schule, dann Lehrkraft auf `/admin` anlegen → Einrichtungs-Link/-Code weitergeben | – |
 | Lehrkraft | Einrichtungs-Link auf den eigenen Geräten öffnen. Kurs anlegen → zeigt den Beitritts-Code, z.B. `K7P4` | Übersicht → **▶ Stunde starten** |
-| Schüler/in | `<host>/j/K7P4` in Safari öffnen → Teilen → *Zum Home-Bildschirm* → Symbol öffnen. Bekommt automatisch einen lustigen Nickname | wissma-Symbol öffnen – die Frage erscheint von selbst |
+| Schüler/in | `<host>/join/K7P4` in Safari öffnen → Teilen → *Zum Home-Bildschirm* → Symbol öffnen. Bekommt automatisch einen lustigen Nickname | wissma-Symbol öffnen – die Frage erscheint von selbst |
 
 * Ein Gerät kann in mehreren Kursen sein (verschiedene Lehrkräfte/Fächer).
   Schon installiert? In der App: **+ Kurs beitreten** → Code.

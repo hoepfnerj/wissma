@@ -26,7 +26,7 @@ const isStandalone = (navigator as Navigator & { standalone?: boolean }).standal
   || matchMedia("(display-mode: standalone)").matches;
 
 function joinCodeFromUrl(): string | null {
-  const m = location.pathname.match(/^\/j\/([A-Za-z0-9]{3,8})$/);
+  const m = location.pathname.match(/^\/(?:join|j)\/([A-Za-z0-9]{3,8})$/);
   if (m) return m[1].toUpperCase();
   const q = new URLSearchParams(location.search).get("join");
   return q ? q.toUpperCase() : null;
@@ -46,21 +46,21 @@ async function ensureDevice(): Promise<void> {
   }
 }
 
-async function join(code: string, { quiet = false }: { quiet?: boolean } = {}): Promise<boolean> {
+async function join(code: string, { quiet = false, announce = true }: { quiet?: boolean; announce?: boolean } = {}): Promise<boolean> {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
   try {
     const res = await api<{ course: string }>("/api/device/join", {
       method: "POST", body: { id: device!.id, secret: device!.secret, code },
     });
     localStorage.setItem(`wissma.joined.${code}`, "1");
-    toast(t("s.joined", { name: res.course }), "ok");
+    if (announce) toast(t("s.joined", { name: res.course }), "ok");
     return true;
   } catch (err) {
     const e = err as ApiError;
     if (e.status === 401) { // device unknown on the server (e.g. after a reset)
       resetDevice();
       await ensureDevice();
-      return join(code, { quiet });
+      return join(code, { quiet, announce });
     }
     if (!quiet || e.status === 404) toast(e.message, "error");
     return false;
@@ -319,7 +319,9 @@ async function start(): Promise<void> {
     return;
   }
   await ensureDevice();
-  if (code && !localStorage.getItem(`wissma.joined.${code}`)) await join(code, { quiet: true });
+  // Always (re)join: the server ignores a repeat, and a stale "joined" flag (student deleted by the
+  // teacher, course recreated) must not make the link do nothing. Only announce the first time.
+  if (code) await join(code, { quiet: true, announce: !localStorage.getItem(`wissma.joined.${code}`) });
   if (location.pathname !== "/" || location.search) history.replaceState(null, "", "/");
   connect();
 }

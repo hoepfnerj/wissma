@@ -24,7 +24,7 @@ store, no personal data.
 |---|---|---|
 | Admin | Create the school, then the teacher on `/admin` → give them the setup link/code | – |
 | Teacher | Open setup link on own device(s). Create a course → shows join code, e.g. `K7P4` | Overview → **▶ Start lesson** |
-| Student | Open `<host>/j/K7P4` in Safari → Share → *Add to Home Screen* → open the icon. Gets a fun nickname automatically | Open the wissma icon – the question appears by itself |
+| Student | Open `<host>/join/K7P4` in Safari → Share → *Add to Home Screen* → open the icon. Gets a fun nickname automatically | Open the wissma icon – the question appears by itself |
 
 * A device can be in several courses (different teachers/subjects). Already
   installed? In the app: **+ Join course** → code.

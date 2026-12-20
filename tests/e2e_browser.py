@@ -338,7 +338,7 @@ def run(cdp):
     studs = []
     for i in range(2):
         p = Page(cdp, f"student{i}", 820, 1180, mobile=True)
-        p.goto(f"/j/{course['join_code']}")
+        p.goto(f"/join/{course['join_code']}")
         p.wait("document.body.innerText.includes('Warte auf deine Lehrkraft')")
         studs.append(p)
     studs[0].shot("04_student_idle")
@@ -561,7 +561,7 @@ def run(cdp):
     cdp.call("Emulation.setUserAgentOverride", {"userAgent":
              "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"},
              session=ios.s)
-    ios.goto(f"/j/{course['join_code']}")
+    ios.goto(f"/join/{course['join_code']}")
     ios.wait("document.body.innerText.includes('Home-Bildschirm')")
     ios.shot("16_ios_install_hint")
 

@@ -123,7 +123,7 @@ export async function copyText(text: string, what: string = t("t.text")): Promis
   }
 }
 
-/** Small icon button next to a course code: copies the join link. */
+/** Small icon button next to a course code: copies just the code. */
 export function copyJoinBtn(code: string): string {
   const label = esc(t("t.copy_join_link"));
   return `<button type="button" class="copy-join" data-copy-join="${esc(code)}" title="${label}" aria-label="${label}">${COPY_ICON}</button>`;
@@ -135,7 +135,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   e.preventDefault();
   e.stopPropagation();
-  copyText(`${location.origin}/j/${b.dataset.copyJoin}`, t("t.link"));
+  copyText(b.dataset.copyJoin ?? "", t("t.code"));
 }, true);
 
 /** "Generate with AI": asks topic, number of questions and extra wishes,

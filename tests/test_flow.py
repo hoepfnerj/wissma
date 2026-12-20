@@ -782,8 +782,8 @@ def test_language_per_school(client):
     assert client.post("/api/device/join", json=body, headers={"X-Lang": "en"}).json()["detail"] \
         == "This course code does not exist."
     # join link and manifest know the school of the course
-    assert '<html lang="en">' in client.get(f"/j/{course['join_code']}").text
-    assert '<html lang="de">' in client.get("/j/ZZZZ").text
+    assert '<html lang="en">' in client.get(f"/join/{course['join_code']}").text
+    assert '<html lang="de">' in client.get("/join/ZZZZ").text
     assert client.get(f"/manifest.webmanifest?join={course['join_code']}").json()["lang"] == "en"
 
     # a device that has not joined anything yet gets the default language, later its school's
@@ -819,7 +819,7 @@ def test_language_per_school(client):
 
 def test_pages_use_default_language_and_admin_follows_x_lang(client):
     # no school known: German; the pages switch to their school's language themselves
-    for path in ("/", "/j/ABCD", "/teacher", "/admin"):
+    for path in ("/", "/join/ABCD", "/teacher", "/admin"):
         html = client.get(path).text
         assert '<html lang="de">' in html and "{{" not in html, path
     assert client.get("/manifest-teacher.webmanifest").json()["lang"] == "de"

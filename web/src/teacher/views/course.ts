@@ -7,13 +7,25 @@ import { api, app, view } from "../state";
 import type { Course, CourseDetail, CourseDevice, SessionRow, SetSummary } from "../../types";
 import { crumbs, newSetDialog, pagedSessions, setRows, startButton, startLesson } from "../ui";
 
+function devicesHtml(devices: CourseDevice[]): string {
+  if (!devices.length) return `<p class="muted">${t("t.no_devices_joined")}</p>`;
+  return `<table>
+    <tr><th>${t("t.col_name")}</th><th>${t("t.col_joined")}</th><th>${t("t.col_last_seen")}</th><th></th></tr>
+    ${devices.map((d) => `<tr data-row="${esc(d.id)}"><td data-name-cell>${esc(d.emoji)} ${esc(d.nickname)}</td>
+      <td class="small muted">${formatDate(d.joined_at)}</td>
+      <td class="small muted">${d.last_seen ? formatDate(d.last_seen) : "–"}</td>
+      <td style="text-align:right"><button class="icon" data-reroll="${esc(d.id)}" title="${esc(t("t.new_name_title"))}">${t("t.new_name")}</button>
+      <button class="icon danger" data-remove="${esc(d.id)}" data-name="${esc(d.nickname)}">${t("delete")}</button></td></tr>`).join("")}
+    </table>`;
+}
+
 export async function viewCourse(id: number): Promise<void> {
   const [c, sets, sessions, courses] = await Promise.all([
     api<CourseDetail>(`/api/teacher/courses/${id}`), api<SetSummary[]>(`/api/teacher/sets?course_id=${id}`),
     api<SessionRow[]>(`/api/teacher/sessions?course_id=${id}`), api<Course[]>("/api/teacher/courses"),
   ]);
   const live = courses.find((x) => x.id === id);
-  const link = `${location.origin}/j/${c.join_code}`;
+  const link = `${location.origin}/join/${c.join_code}`;
   view.innerHTML = `${crumbs([t("t.overview"), "#/"], c.name)}
     <div class="section-head"><div class="course-heading"><h1 style="margin:0">${esc(c.name)}</h1>
       ${c.subject || c.class_name ? `<div class="muted" data-course-meta>${esc([c.subject, c.class_name && t("t.class_n", { name: c.class_name })].filter(Boolean).join(" · "))}</div>` : ""}</div>
@@ -41,28 +53,18 @@ export async function viewCourse(id: number): Promise<void> {
 
     <section data-panel="join" class="card" style="margin-top:1rem">
       <div>
-        <div class="muted">${t("t.code")} <span class="code">${esc(c.join_code)}</span>${copyJoinBtn(c.join_code)}</div>
-        <div class="row" style="align-items:flex-start;gap:2rem;margin-top:1rem">
-          <div><label>${t("t.course_code")}</label><div class="code join-code">${esc(c.join_code)}${copyJoinBtn(c.join_code)}</div></div>
-          <div style="flex:1;min-width:260px">
-            <strong>${t("t.join_how")}</strong>
-            <ol style="margin:.4rem 0 0;padding-left:1.2rem">
-              <li>${t("t.join_1_html", { url: `${esc(location.host)}/j/${esc(c.join_code)}` })}</li>
-              <li>${t("t.join_2_html")}</li>
-              <li>${t("t.join_3")}</li>
-            </ol>
-            <p class="muted small" style="margin-top:.6rem">${t("t.join_other")}</p>
-            <button data-act="copy">${t("t.copy_link")}</button>
-          </div>
+        <div><label>${t("t.course_code")}</label><div class="code join-code">${esc(c.join_code)}${copyJoinBtn(c.join_code)}</div></div>
+        <div style="margin-top:1rem">
+          <strong>${t("t.join_how")}</strong>
+          <ol style="margin:.4rem 0 0;padding-left:1.2rem">
+            <li>${t("t.join_1_html")}</li>
+            <li>${t("t.join_2_html")}</li>
+            <li>${t("t.join_3_html", { code: esc(c.join_code) })}</li>
+          </ol>
+          <p class="muted small" style="margin-top:.6rem">${t("t.join_other_html", { url: `${esc(location.host)}/join/${esc(c.join_code)}` })}</p>
+          <button data-act="copy">${t("t.copy_link")}</button>
         </div>
-        <div style="margin-top:1rem">${c.devices.length ? `<table>
-          <tr><th>${t("t.col_name")}</th><th>${t("t.col_joined")}</th><th>${t("t.col_last_seen")}</th><th></th></tr>
-          ${c.devices.map((d) => `<tr data-row="${esc(d.id)}"><td data-name-cell>${esc(d.emoji)} ${esc(d.nickname)}</td>
-            <td class="small muted">${formatDate(d.joined_at)}</td>
-            <td class="small muted">${d.last_seen ? formatDate(d.last_seen) : "–"}</td>
-            <td style="text-align:right"><button class="icon" data-reroll="${esc(d.id)}" title="${esc(t("t.new_name_title"))}">${t("t.new_name")}</button>
-            <button class="icon danger" data-remove="${esc(d.id)}" data-name="${esc(d.nickname)}">${t("delete")}</button></td></tr>`).join("")}
-          </table>` : `<p class="muted">${t("t.no_devices_joined")}</p>`}</div>
+        <div id="devTable" style="margin-top:1rem">${devicesHtml(c.devices)}</div>
       </div>
     </section>`;
   // Tabs: the chosen tab survives re-renders; a freshly created course starts on "join".
@@ -114,5 +116,18 @@ export async function viewCourse(id: number): Promise<void> {
       }
     }
   };
-  app.cleanup = () => { view.onclick = null; };
+  // New students show up on their own: refresh the device list every 2 seconds.
+  let shown = JSON.stringify(c.devices);
+  const poll = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const fresh = await api<CourseDetail>(`/api/teacher/courses/${id}`);
+      const now = JSON.stringify(fresh.devices);
+      if (now === shown) return;
+      shown = now;
+      $("#devTable").innerHTML = devicesHtml(fresh.devices);
+      $("#devCount").textContent = String(fresh.devices.length);
+    } catch { /* transient error: try again next tick */ }
+  }, 2000);
+  app.cleanup = () => { clearInterval(poll); view.onclick = null; };
 }

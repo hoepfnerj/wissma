@@ -38,7 +38,8 @@ def build(ctx: AppContext) -> APIRouter:
     async def student_page():
         return page("student.html", MANIFEST="/manifest.webmanifest")
 
-    @router.get("/j/{code}", response_class=HTMLResponse)
+    @router.get("/join/{code}", response_class=HTMLResponse)
+    @router.get("/j/{code}", response_class=HTMLResponse)  # legacy links
     async def join_page(code: str):
         code = code.upper()
         if not re.fullmatch(r"[A-Z0-9]{3,8}", code):
