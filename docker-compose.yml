@@ -1,0 +1,41 @@
+# Local / LAN test:      docker compose up -d --build
+#                        -> http://localhost:8000  (iPads: http://<PC-IP>:8000)
+# Server with HTTPS:     set WISSMA_DOMAIN and WISSMA_PORT=127.0.0.1:8000 in .env
+#                        (so the app is reachable ONLY through Caddy), then
+#                        docker compose --profile https up -d --build
+services:
+  wissma:
+    build: .
+    # Set WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest in .env to use the published image
+    image: ${WISSMA_IMAGE:-wissma}
+    restart: unless-stopped
+    environment:
+      WISSMA_TZ: ${WISSMA_TZ:-Europe/Berlin}
+      # Optional fixed admin token; otherwise one is generated in data/admin_token.txt
+      WISSMA_ADMIN_TOKEN: ${WISSMA_ADMIN_TOKEN:-}
+    volumes:
+      - wissma-data:/app/data
+    ports:
+      - "${WISSMA_PORT:-8000}:8000"
+
+  # HTTPS reverse proxy (Let's Encrypt). Needs a public domain pointing to the server
+  # and ports 80/443 open. Only started with: --profile https
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [wissma]
+    environment:
+      WISSMA_DOMAIN: ${WISSMA_DOMAIN:-}   # set in .env, e.g. WISSMA_DOMAIN=wissma.example.de
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile.docker:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  wissma-data:
+  caddy-data:
+  caddy-config:

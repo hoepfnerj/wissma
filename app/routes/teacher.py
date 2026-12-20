@@ -1,0 +1,138 @@
+"""Teacher API: sign-in, courses, enrolled devices, starting a lesson."""
+
+import json
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..context import AppContext
+from ..schemas import ClaimIn, CourseIn
+from ..util import hash_secret, new_code, new_token, now_ms
+
+
+
+def build(ctx: AppContext) -> APIRouter:
+    router = APIRouter()
+    db, live, t_ = ctx.db, ctx.live, ctx.t
+
+    @router.post("/api/teacher/claim")
+    async def claim(body: ClaimIn, request: Request):
+        ctx.limit_check("bad_claim", request)
+        code = re.sub(r"[^A-Z0-9]", "", body.code.upper())
+        row = db.one("SELECT * FROM setup_codes WHERE code=?", code)
+        t = None
+        if row and row["expires_at"] >= now_ms():
+            t = db.one("SELECT t.id, t.name, s.name AS school, s.language AS lang FROM teachers t "
+                       "JOIN schools s ON s.id=t.school_id WHERE t.id=? AND t.active=1",
+                       row["teacher_id"])
+        if not t:
+            ctx.limits["bad_claim"].add(ctx.client_ip(request))
+            raise HTTPException(404, t_("err.setup_code", ctx.request_lang(request)))
+        db.run("DELETE FROM setup_codes WHERE code=?", code)  # one-time use
+        token = new_token()
+        db.run("INSERT INTO teacher_tokens(teacher_id, token_hash, label, created_at) VALUES(?,?,?,?)",
+               t["id"], hash_secret(token), body.label[:100], now_ms())
+        return {"token": token, "teacher": t}
+
+    @router.get("/api/teacher/me")
+    async def me(t=Depends(ctx.teacher_auth)):
+        db.run("UPDATE teacher_tokens SET last_used=? WHERE id=?", now_ms(), t["token_id"])
+        return {"id": t["id"], "name": t["name"], "school": t["school"], "lang": t["lang"]}
+
+    @router.post("/api/teacher/setup-code")
+    async def teacher_setup_code(t=Depends(ctx.teacher_auth)):
+        return ctx.create_setup_code(t["id"])
+
+    @router.get("/api/teacher/courses")
+    async def list_courses(t=Depends(ctx.teacher_auth)):
+        rows = db.q("SELECT c.id, c.name, c.subject, c.class_name, c.join_code, "
+                    "(SELECT COUNT(*) FROM enrollments e WHERE e.course_id=c.id) AS devices "
+                    "FROM courses c WHERE c.teacher_id=? AND c.archived=0 ORDER BY c.name", t["id"])
+        for r in rows:
+            s = live.session_for_course(r["id"])
+            r["session_id"] = s.id if s else None
+        return rows
+
+    @router.post("/api/teacher/courses")
+    async def create_course(body: CourseIn, t=Depends(ctx.teacher_auth)):
+        name, subject, klass = body.clean(ctx.tr(t["lang"]))
+        while True:
+            code = new_code(4)
+            if not db.one("SELECT 1 FROM courses WHERE join_code=?", code):
+                break
+        cid = db.run("INSERT INTO courses(teacher_id, name, subject, class_name, join_code, created_at) "
+                     "VALUES(?,?,?,?,?,?)", t["id"], name, subject, klass, code, now_ms())
+        return {"id": cid, "name": name, "subject": subject, "class_name": klass,
+                "join_code": code, "devices": 0, "session_id": None}
+
+    @router.put("/api/teacher/courses/{course_id}")
+    async def update_course(course_id: int, body: CourseIn, t=Depends(ctx.teacher_auth)):
+        ctx.own_course(t, course_id)
+        name, subject, klass = body.clean(ctx.tr(t["lang"]))
+        db.run("UPDATE courses SET name=?, subject=?, class_name=? WHERE id=?",
+               name, subject, klass, course_id)
+        for s in live.sessions.values():  # running lesson shows the new name
+            if s.course_id == course_id:
+                s.course_name = name
+        return {"ok": True}
+
+    @router.delete("/api/teacher/courses/{course_id}")
+    async def archive_course(course_id: int, delete_sets: bool = False, t=Depends(ctx.teacher_auth)):
+        """The course disappears together with its lessons (rounds, answers).
+        Its question sets are deleted too if `delete_sets`, else they stay "without a course"."""
+        ctx.own_course(t, course_id)
+        s = live.session_for_course(course_id)
+        if s:
+            await live.end_session(s)
+        sessions = "SELECT id FROM sessions WHERE course_id=?"
+        with db.transaction():
+            db.run(f"DELETE FROM answers WHERE round_id IN "
+                   f"(SELECT id FROM rounds WHERE session_id IN ({sessions}))", course_id)
+            db.run(f"DELETE FROM rounds WHERE session_id IN ({sessions})", course_id)
+            db.run("DELETE FROM sessions WHERE course_id=?", course_id)
+            if delete_sets:
+                db.run("DELETE FROM question_sets WHERE course_id=? AND teacher_id=?", course_id, t["id"])
+            db.run("UPDATE courses SET archived=1 WHERE id=?", course_id)
+        return {"ok": True}
+
+    @router.get("/api/teacher/courses/{course_id}")
+    async def course_detail(course_id: int, t=Depends(ctx.teacher_auth)):
+        c = ctx.own_course(t, course_id)
+        c["devices"] = db.q("SELECT d.id, d.nickname, d.emoji, d.last_seen, e.joined_at "
+                            "FROM enrollments e JOIN devices d ON d.id=e.device_id "
+                            "WHERE e.course_id=? ORDER BY d.nickname", course_id)
+        return c
+
+    @router.delete("/api/teacher/courses/{course_id}/devices/{device_id}")
+    async def remove_device(course_id: int, device_id: str, t=Depends(ctx.teacher_auth)):
+        """Delete a student from the course: enrollment, answers and therefore
+        points, and the entry in past reports of this course. The iPad itself
+        stays (it may be in other courses) and can rejoin with the code."""
+        ctx.own_course(t, course_id)
+        with db.transaction():
+            db.run("DELETE FROM enrollments WHERE course_id=? AND device_id=?", course_id, device_id)
+            db.run("DELETE FROM answers WHERE device_id=? AND round_id IN (SELECT r.id FROM rounds r "
+                   "JOIN sessions se ON se.id=r.session_id WHERE se.course_id=?)", device_id, course_id)
+            for r in db.q("SELECT r.id, r.participants FROM rounds r JOIN sessions se ON se.id=r.session_id "
+                          "WHERE se.course_id=? AND r.participants LIKE ?", course_id, f"%{device_id}%"):
+                parts = [d for d in json.loads(r["participants"]) if d != device_id]
+                db.run("UPDATE rounds SET participants=? WHERE id=?", json.dumps(parts), r["id"])
+        await live.device_removed(device_id, course_id)
+        return {"ok": True}
+
+    @router.post("/api/teacher/courses/{course_id}/devices/{device_id}/reroll")
+    async def reroll_device(course_id: int, device_id: str, t=Depends(ctx.teacher_auth)):
+        ctx.own_course(t, course_id)
+        if not db.one("SELECT 1 FROM enrollments WHERE course_id=? AND device_id=?",
+                      course_id, device_id):
+            raise HTTPException(404)
+        await live.reroll(device_id)
+        return db.one("SELECT nickname, emoji FROM devices WHERE id=?", device_id)
+
+    @router.post("/api/teacher/courses/{course_id}/session")
+    async def start_session(course_id: int, t=Depends(ctx.teacher_auth)):
+        c = ctx.own_course(t, course_id)
+        s = await live.start_session(c, t)
+        return {"session_id": s.id}
+
+    return router

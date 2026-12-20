@@ -1,0 +1,225 @@
+import { $, $$, ApiError, COPY_ICON, LANG, LANGUAGE_NAMES, api, applyLang, esc, formatDate, restoreLang, t, toast } from "./common";
+import type { AdminSchool, AdminTeacher, SetupCode } from "./types";
+
+// The language of this page is chosen on the page itself (and remembered in
+// the browser); it has nothing to do with the languages of the schools.
+const LANG_KEY = "wissma.lang.admin";
+restoreLang(LANG_KEY);
+
+const languageOptions = (selected: string): string => Object.entries(LANGUAGE_NAMES)
+  .map(([code, name]) => `<option value="${code}" ${code === selected ? "selected" : ""}>${esc(name)}</option>`).join("");
+
+$<HTMLSelectElement>("#pageLang").innerHTML = languageOptions(LANG);
+$("#pageLang").onchange = (e) => {
+  applyLang((e.target as HTMLSelectElement).value, LANG_KEY);
+  location.reload(); // all texts of the page are rendered again in the new language
+};
+// the new-school form starts with the language of this page
+$<HTMLSelectElement>("#newSchool select").innerHTML = languageOptions(LANG);
+
+// static texts of this page
+$$("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n as string); });
+$$("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml as string); });
+$$("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle as string); });
+$$<HTMLInputElement>("[data-i18n-placeholder]").forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder as string); });
+
+let token: string | null = sessionStorage.getItem("wissma.admin");
+const call = <T = any>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> =>
+  api<T>(path, { ...opts, token });
+
+/** In-page replacement for confirm()/prompt(): embedded browsers (e.g. the
+ * VS Code preview) block those. Resolves to the typed text ("" without an
+ * input) or null when cancelled. */
+function ask(text: string, opts: { input?: string; danger?: boolean; ok?: string } = {}): Promise<string | null> {
+  return new Promise((resolve) => {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "position:fixed;inset:0;background:rgba(20,25,40,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:1rem";
+    wrap.innerHTML = `<form class="card stack" style="width:100%;max-width:520px">
+      <p style="white-space:pre-line;margin:0">${esc(text)}</p>
+      ${opts.input === undefined ? "" : `<input name="v" autocomplete="off" maxlength="100" value="${esc(opts.input)}">`}
+      <div class="row" style="justify-content:flex-end"><button type="button" data-x>${t("cancel")}</button>
+      <button class="${opts.danger ? "danger" : "primary"}">${esc(opts.ok || t("ok"))}</button></div></form>`;
+    document.body.appendChild(wrap);
+    const form = wrap.firstElementChild as HTMLFormElement;
+    const input = form.elements.namedItem("v") as HTMLInputElement | null;
+    const done = (v: string | null) => { wrap.remove(); resolve(v); };
+    (input ?? form.querySelector("button:last-child") as HTMLElement).focus();
+    input?.select();
+    form.onsubmit = (e) => { e.preventDefault(); done(input ? input.value : ""); };
+    form.querySelector("[data-x]")!.addEventListener("click", () => done(null));
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) done(null); });
+    wrap.addEventListener("keydown", (e) => { if (e.key === "Escape") done(null); });
+  });
+}
+
+function showSetup(name: string, s: SetupCode): void {
+  const link = `${location.origin}${s.link}`;
+  $("#setup").innerHTML = `<div class="card setup stack">
+    <strong>${esc(t("a.setup_for", { name }))}</strong>
+    <div>${t("a.code")} <span class="code" style="font-size:1.4rem">${esc(s.code)}</span></div>
+    <div>${t("a.link")} <a href="${esc(link)}">${esc(link)}</a><button type="button" class="copy-join" data-copy="${esc(link)}"
+      title="${esc(t("a.copy_link"))}" aria-label="${esc(t("a.copy_link"))}">${COPY_ICON}</button></div>
+    <div class="muted small">${t("a.setup_hint")}</div></div>`;
+}
+
+$("#setup").onclick = async (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-copy]");
+  if (!btn) return;
+  try {
+    await navigator.clipboard.writeText(btn.dataset.copy as string);
+    toast(t("a.link_copied"), "ok");
+  } catch {
+    // no clipboard access (e.g. plain http on another host): mark the link to copy it by hand
+    const link = btn.parentElement?.querySelector("a");
+    if (link) getSelection()?.selectAllChildren(link);
+    toast(t("a.copy_failed"), "error");
+  }
+};
+
+function renderSchools(schools: AdminSchool[]): void {
+  $("#schools").innerHTML = schools.length ? `<tr><th>${t("a.col_name")}</th><th>${t("a.col_language")}</th><th>${t("a.col_teachers")}</th><th>${t("a.col_since")}</th><th></th></tr>` +
+    schools.map((s) => `<tr><td>${esc(s.name)}</td>
+      <td><select data-school-lang="${s.id}" style="width:auto" title="${esc(t("a.school_language_title"))}">${languageOptions(s.language)}</select></td>
+      <td>${s.teachers}</td>
+      <td class="small">${formatDate(s.created_at)}</td>
+      <td style="text-align:right"><button class="icon" data-rename="${s.id}" data-name="${esc(s.name)}">${t("a.rename")}</button>
+      <button class="icon danger" data-del-school="${s.id}" data-name="${esc(s.name)}" ${s.teachers ? `disabled title="${esc(t("a.school_has_teachers"))}"` : ""}>${t("delete")}</button></td></tr>`).join("")
+    : `<tr><td class="muted">${t("a.no_schools")}</td></tr>`;
+
+  // Teachers belong to a school: their section only appears once a school
+  // exists. Keep the chosen school across reloads.
+  $("#teacherSection").classList.toggle("hidden", !schools.length);
+  const sel = $<HTMLSelectElement>("#newTeacher select");
+  const prev = sel.value;
+  sel.innerHTML = (schools.length > 1 ? `<option value="">${t("a.choose_school")}</option>` : "") +
+    schools.map((s) => `<option value="${s.id}" ${String(s.id) === prev ? "selected" : ""}>${esc(s.name)}</option>`).join("");
+}
+
+let teachers: AdminTeacher[] = [];
+
+/** Teacher table: only the teachers of the school chosen in the dropdown
+ * (all of them while no school is chosen). */
+function renderTeachers(): void {
+  const school = $<HTMLSelectElement>("#newTeacher select").value;
+  const rows = school ? teachers.filter((x) => String(x.school_id) === school) : teachers;
+  $("#teachers").innerHTML = rows.length ? `<tr><th>${t("a.col_name")}</th><th>${t("a.col_school")}</th><th>${t("a.col_devices")}</th><th>${t("a.col_courses")}</th><th>${t("a.col_since")}</th><th></th></tr>` +
+    rows.map((x) => `<tr style="${x.active ? "" : "opacity:.45"}"><td>${esc(x.name)}</td><td>${esc(x.school)}</td><td>${x.devices}</td>
+      <td>${x.courses}</td><td class="small">${formatDate(x.created_at)}</td>
+      <td style="text-align:right">${x.active ? `<button class="icon" data-code="${x.id}" data-name="${esc(x.name)}">${t("a.new_code")}</button>
+      <button class="icon" data-off="${x.id}" data-name="${esc(x.name)}">${t("a.deactivate")}</button>` : `<span class="muted small">${t("a.deactivated")}</span>`}
+      <button class="icon danger" data-del="${x.id}" data-name="${esc(x.name)}">${t("delete")}</button></td></tr>`).join("")
+    : `<tr><td class="muted">${t("a.no_teachers")}</td></tr>`;
+}
+
+async function load(): Promise<void> {
+  if (!token) {
+    $("#login").classList.remove("hidden");
+    return;
+  }
+  try {
+    const [schools, rows] = await Promise.all([
+      call<AdminSchool[]>("/api/admin/schools"),
+      call<AdminTeacher[]>("/api/admin/teachers"),
+    ]);
+    $("#login").classList.add("hidden");
+    $("#main").classList.remove("hidden");
+    renderSchools(schools);
+    teachers = rows;
+    renderTeachers();
+  } catch (err) {
+    const e = err as ApiError;
+    if (e.status === 401) {
+      sessionStorage.removeItem("wissma.admin");
+      $("#main").classList.add("hidden");
+      $("#login").classList.remove("hidden");
+      if (token) toast(t("a.token_invalid"), "error");
+      token = null;
+    } else toast(e.message, "error");
+  }
+}
+
+$("#loginForm").onsubmit = (e) => {
+  e.preventDefault();
+  token = (e.target as HTMLFormElement).t.value.trim();
+  sessionStorage.setItem("wissma.admin", token as string);
+  load();
+};
+$("#logout").onclick = () => { sessionStorage.removeItem("wissma.admin"); location.reload(); };
+$("#newTeacher").onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.target as HTMLFormElement;
+  const name = (form.elements.namedItem("name") as HTMLInputElement).value.trim();
+  const school_id = Number((form.elements.namedItem("school") as HTMLSelectElement).value);
+  const res = await call<{ setup: SetupCode }>("/api/admin/teachers", { method: "POST", body: { name, school_id } });
+  (form.elements.namedItem("name") as HTMLInputElement).value = "";
+  showSetup(name, res.setup);
+  load();
+};
+$("#newTeacher select").onchange = () => {
+  $("#setup").innerHTML = ""; // the setup code belongs to a teacher of the previous choice
+  renderTeachers();
+};
+$("#newSchool").onsubmit = async (e) => {
+  e.preventDefault();
+  const form = (e.target as HTMLFormElement).elements;
+  const input = form.namedItem("name") as HTMLInputElement;
+  const language = (form.namedItem("language") as HTMLSelectElement).value;
+  const res = await call<{ id: number; name: string }>("/api/admin/schools", { method: "POST", body: { name: input.value.trim(), language } });
+  input.value = "";
+  $("#setup").innerHTML = ""; // the setup code of the last teacher is not needed any more
+  (document.querySelector("#newTeacher input[name=name]") as HTMLInputElement).value = ""; // nor a half-typed teacher name
+  toast(t("a.school_created", { name: res.name }), "ok");
+  await load();
+  $<HTMLSelectElement>("#newTeacher select").value = String(res.id); // ready to add its teachers
+  renderTeachers();
+};
+$("#schools").onchange = async (e) => {
+  const sel = (e.target as HTMLElement).closest<HTMLSelectElement>("[data-school-lang]");
+  if (!sel) return;
+  try {
+    await call(`/api/admin/schools/${sel.dataset.schoolLang}`, { method: "PUT", body: { language: sel.value } });
+    toast(t("a.school_language_saved"), "ok");
+  } catch (err) {
+    toast((err as Error).message, "error");
+    load(); // show the value that is really stored
+  }
+};
+$("#schools").onclick = async (e) => {
+  const target = e.target as HTMLElement;
+  const ren = target.closest<HTMLElement>("[data-rename]");
+  if (ren) {
+    const name = await ask(t("a.rename_prompt"), { input: ren.dataset.name });
+    if (name === null || !name.trim() || name.trim() === ren.dataset.name) return;
+    await call(`/api/admin/schools/${ren.dataset.rename}`, { method: "PUT", body: { name: name.trim() } });
+    load();
+    return;
+  }
+  const del = target.closest<HTMLButtonElement>("[data-del-school]");
+  if (del && !del.disabled && await ask(t("a.delete_school_confirm", { name: del.dataset.name as string }), { danger: true, ok: t("delete") }) !== null) {
+    await call(`/api/admin/schools/${del.dataset.delSchool}`, { method: "DELETE" });
+    toast(t("a.deleted", { name: del.dataset.name as string }), "ok");
+    load();
+  }
+};
+$("#teachers").onclick = async (e) => {
+  const target = e.target as HTMLElement;
+  const c = target.closest<HTMLElement>("[data-code]");
+  const off = target.closest<HTMLElement>("[data-off]");
+  if (c) showSetup(c.dataset.name as string, await call<SetupCode>(`/api/admin/teachers/${c.dataset.code}/setup-code`, { method: "POST" }));
+  const del = target.closest<HTMLElement>("[data-del]");
+  if (del) {
+    const name = del.dataset.name as string;
+    const typed = await ask(t("a.delete_prompt", { name }), { input: "", danger: true, ok: t("delete") });
+    if (typed === null) return;
+    if (typed.trim() !== name) { toast(t("a.name_mismatch"), "error"); return; }
+    await call(`/api/admin/teachers/${del.dataset.del}`, { method: "DELETE" });
+    toast(t("a.deleted", { name }), "ok");
+    $("#setup").innerHTML = "";
+    load();
+  }
+  if (off && await ask(t("a.deactivate_confirm", { name: off.dataset.name as string })) !== null) {
+    await call(`/api/admin/teachers/${off.dataset.off}/deactivate`, { method: "POST" });
+    load();
+  }
+};
+load();

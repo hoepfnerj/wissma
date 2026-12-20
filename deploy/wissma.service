@@ -1,0 +1,18 @@
+[Unit]
+Description=wissma
+After=network.target
+
+[Service]
+User=wissma
+Group=wissma
+WorkingDirectory=/opt/wissma
+Environment=WISSMA_DB=/opt/wissma/data/wissma.db
+# Exactly ONE worker: live lesson state is held in memory.
+ExecStart=/opt/wissma/.venv/bin/uvicorn app.main:create_app --factory \
+    --host 127.0.0.1 --port 8000 --proxy-headers \
+    --ws-ping-interval 20 --ws-ping-timeout 20 --ws-max-size 65536
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

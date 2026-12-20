@@ -1,0 +1,102 @@
+"""Shared application context: services plus auth and rate-limit helpers
+that the routers depend on."""
+
+import pathlib
+import secrets
+
+from fastapi import Header, HTTPException, Request
+
+from .db import DB
+from .i18n import LANGUAGES, I18n
+from .live import Live
+from .schemas import DeviceAuth
+from .util import SlidingLimiter, hash_secret, new_code, now_ms
+
+BASE = pathlib.Path(__file__).resolve().parent.parent
+STATIC = BASE / "static"
+SETUP_CODE_TTL_MS = 7 * 24 * 3600 * 1000
+
+
+class AppContext:
+    def __init__(self, db: DB, i18n: I18n, live: Live, admin_token: str):
+        self.db = db
+        self.i18n = i18n
+        self.live = live
+        self.admin_token = admin_token
+        # Abuse limits per client IP, generous on purpose: a whole school may sit
+        # behind ONE address (30 iPads register within a minute). They stop
+        # scripts, not classes.
+        self.limits = {
+            "new_device": SlidingLimiter(300, 600),  # registrations per 10 min
+            "bad_join": SlidingLimiter(60, 600),     # wrong course codes per 10 min (4 chars: ~330k codes)
+            "bad_claim": SlidingLimiter(10, 600),    # wrong setup codes per 10 min
+        }
+
+    def t(self, key: str, lang: str | None = None) -> str:
+        """Text in `lang`; without: the installation's default language."""
+        return self.i18n.t(key, lang)
+
+    def tr(self, lang: str | None):
+        return self.i18n.translator(lang)
+
+    @staticmethod
+    def request_lang(request: Request) -> str | None:
+        """Language for errors of requests without a signed-in teacher: the
+        page sends the language it currently shows in `X-Lang`."""
+        lang = request.headers.get("x-lang")
+        return lang if lang in LANGUAGES else None
+
+    # ------------------------------------------------------------ rate limits
+    @staticmethod
+    def client_ip(request: Request) -> str:
+        return request.client.host if request.client else "?"
+
+    def limit_check(self, name: str, request: Request) -> None:
+        if self.limits[name].blocked(self.client_ip(request)):
+            raise HTTPException(429, self.t("err.too_many", self.request_lang(request)),
+                                headers={"Retry-After": "300"})
+
+    # ------------------------------------------------------------ auth
+    def teacher_from_token(self, token: str) -> dict | None:
+        if not token:
+            return None
+        return self.db.one(
+            "SELECT t.id, t.name, t.school_id, s.name AS school, s.language AS lang, "
+            "k.id AS token_id "
+            "FROM teacher_tokens k JOIN teachers t ON t.id=k.teacher_id "
+            "JOIN schools s ON s.id=t.school_id "
+            "WHERE k.token_hash=? AND t.active=1",
+            hash_secret(token))
+
+    async def teacher_auth(self, request: Request, authorization: str = Header(default="")) -> dict:
+        row = self.teacher_from_token(authorization.removeprefix("Bearer ").strip())
+        if not row:
+            raise HTTPException(401, self.t("err.unauthorized", self.request_lang(request)))
+        return row
+
+    async def admin_auth(self, request: Request, authorization: str = Header(default="")) -> None:
+        # bytes: compare_digest raises TypeError for non-ASCII str (-> 500)
+        if not secrets.compare_digest(authorization.removeprefix("Bearer ").strip().encode(),
+                                      self.admin_token.encode()):
+            raise HTTPException(401, self.t("err.unauthorized", self.request_lang(request)))
+
+    def device_auth(self, a: DeviceAuth) -> dict:
+        dev = self.db.one("SELECT * FROM devices WHERE id=?", a.id)
+        if not dev or not secrets.compare_digest(dev["secret_hash"], hash_secret(a.secret)):
+            raise HTTPException(401, self.t("err.device_unknown"))
+        return dev
+
+    # ------------------------------------------------------------ shared lookups
+    def own_course(self, teacher: dict, course_id: int) -> dict:
+        c = self.db.one("SELECT * FROM courses WHERE id=? AND teacher_id=? AND archived=0",
+                        course_id, teacher["id"])
+        if not c:
+            raise HTTPException(404, self.t("err.course_not_found", teacher["lang"]))
+        return c
+
+    def create_setup_code(self, teacher_id: int) -> dict:
+        code = new_code(8)
+        expires = now_ms() + SETUP_CODE_TTL_MS
+        self.db.run("INSERT INTO setup_codes(code, teacher_id, expires_at) VALUES(?,?,?)",
+                    code, teacher_id, expires)
+        return {"code": f"{code[:4]}-{code[4:]}", "link": f"/t?setup={code}", "expires_at": expires}

@@ -1,0 +1,215 @@
+// Shapes of the JSON the server sends (see app/routes/* and app/live/*).
+
+// ---------------------------------------------------------------- teacher API
+export interface Teacher {
+  id: number;
+  name: string;
+  school: string;
+  lang: string; // language of the school
+}
+
+export interface Course {
+  id: number;
+  name: string;
+  subject: string;
+  class_name: string;
+  join_code: string;
+  /** number of enrolled student devices */
+  devices: number;
+  /** id of the running lesson, if any */
+  session_id: number | null;
+}
+
+export interface CourseDevice {
+  id: string;
+  nickname: string;
+  emoji: string;
+  last_seen: number | null;
+  joined_at: number;
+}
+
+export interface CourseDetail extends Omit<Course, "devices" | "session_id"> {
+  devices: CourseDevice[];
+}
+
+/** Question as stored by the server: `options[correct]` is the right answer. */
+export interface ApiQuestion {
+  text: string;
+  options: string[];
+  correct: number;
+  explanation: string;
+}
+
+export interface SetSummary {
+  id: number;
+  title: string;
+  updated_at: number;
+  /** YYYY-MM-DD */
+  lesson_date: string | null;
+  course_id: number | null;
+  course: string | null;
+  count: number;
+}
+
+export interface QuestionSet {
+  id: number;
+  title: string;
+  questions: ApiQuestion[];
+  course_id: number | null;
+  lesson_date: string | null;
+  updated_at: number;
+}
+
+export interface SessionRow {
+  id: number;
+  started_at: number;
+  ended_at: number;
+  course_id: number;
+  course: string;
+  rounds: number;
+}
+
+// ---------------------------------------------------------------- report
+export type RoundKind = "set" | "abcd" | "tf";
+
+export interface ReportRound {
+  id: number;
+  idx: number;
+  kind: RoundKind;
+  text: string;
+  options: string[];
+  correct: number | null;
+  explanation: string;
+  opened_at: number;
+  counts: number[];
+  answered: number;
+  participants: number;
+  correct_count: number | null;
+  no_answer: string[];
+}
+
+export interface ReportCell {
+  answer: string | null;
+  ok: boolean | null;
+  seconds: number | null;
+}
+
+export interface ReportDevice {
+  nickname: string;
+  emoji: string;
+  /** one entry per round; null if the device did not take part */
+  cells: (ReportCell | null)[];
+}
+
+export interface Report {
+  id: number;
+  course: string;
+  teacher: string;
+  course_id: number | null;
+  started_at: number;
+  ended_at: number | null;
+  rounds: ReportRound[];
+  devices: ReportDevice[];
+}
+
+// ---------------------------------------------------------------- live (teacher socket)
+export type Phase = "lobby" | "open" | "closed" | "revealed";
+export type CloseReason = "time" | "all" | "teacher";
+
+export interface QuestionSource {
+  set_id: number;
+  index: number;
+}
+
+export interface TeacherDevice {
+  id: string;
+  nickname: string;
+  emoji: string;
+  online: boolean;
+  answered: boolean;
+}
+
+export interface HistoryItem {
+  id: number;
+  idx: number;
+  kind: RoundKind;
+  text: string;
+  source?: QuestionSource | null;
+  answered: number;
+  participants: number;
+  correct_count: number | null;
+}
+
+export interface TeacherRound {
+  id: number;
+  idx: number;
+  kind: RoundKind;
+  text: string;
+  options: string[];
+  correct: number | null;
+  explanation: string;
+  source?: QuestionSource | null;
+  answered: number;
+  expected: number;
+  show_explanation: boolean;
+  close_reason: CloseReason | null;
+  /** only after the round has been closed */
+  counts?: number[];
+  participants?: number;
+  no_answer?: string[];
+}
+
+export interface TeacherState {
+  type: "state";
+  session_id: number;
+  course: string;
+  course_id: number;
+  join_code: string;
+  show_board: boolean;
+  phase: Phase;
+  devices: TeacherDevice[];
+  online: number;
+  enrolled: number;
+  history: HistoryItem[];
+  round?: TeacherRound;
+  /** while a round is open */
+  remaining_ms?: number;
+  duration_ms?: number;
+  paused?: boolean;
+}
+
+/** Question the teacher sends to start a round (see app/live/questions.py). */
+export interface StartMessage {
+  cmd: "start";
+  quick?: "abcd" | "tf";
+  question?: ApiQuestion;
+  duration: number;
+  source?: QuestionSource;
+  last?: boolean;
+}
+
+// ---------------------------------------------------------------- admin API
+export interface AdminSchool {
+  id: number;
+  name: string;
+  language: string;
+  created_at: number;
+  teachers: number;
+}
+
+export interface AdminTeacher {
+  id: number;
+  name: string;
+  school_id: number;
+  school: string;
+  active: number;
+  created_at: number;
+  devices: number;
+  courses: number;
+}
+
+export interface SetupCode {
+  code: string;
+  link: string;
+  expires_at: number;
+}

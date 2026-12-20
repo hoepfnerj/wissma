@@ -1,0 +1,144 @@
+"""Admin API: schools and teacher accounts."""
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..context import AppContext
+from ..i18n import LANGUAGES
+from ..schemas import SchoolIn, TeacherIn
+from ..util import now_ms
+
+
+def build(ctx: AppContext) -> APIRouter:
+    router = APIRouter()
+    db, live = ctx.db, ctx.live
+
+    def tr(request: Request):
+        """Texts in the language the admin page currently shows (`X-Lang`)."""
+        return ctx.tr(ctx.request_lang(request))
+
+    # ------------------------------------------------------------ schools
+    def unique_school_name(tr_, name: str, school_id: int | None = None) -> None:
+        if db.one("SELECT 1 FROM schools WHERE name=? COLLATE NOCASE AND id IS NOT ?",
+                  name, school_id):
+            raise HTTPException(409, tr_("err.school_exists"))
+
+    def checked_language(tr_, lang: str) -> str:
+        if lang not in LANGUAGES:
+            raise HTTPException(422, tr_("err.language"))
+        return lang
+
+    def checked_name(tr_, name: str | None) -> str:
+        name = (name or "").strip()
+        if not name:
+            raise HTTPException(422, tr_("err.name_missing"))
+        return name
+
+    @router.get("/api/admin/schools", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_schools():
+        return db.q("SELECT s.id, s.name, s.language, s.created_at, "
+                    "(SELECT COUNT(*) FROM teachers t WHERE t.school_id=s.id) AS teachers "
+                    "FROM schools s ORDER BY s.name COLLATE NOCASE")
+
+    @router.post("/api/admin/schools", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_create_school(body: SchoolIn, request: Request):
+        """`language` is the language of the school's teachers and students
+        (German if left out)."""
+        tr_ = tr(request)
+        name = checked_name(tr_, body.name)
+        language = checked_language(tr_, body.language or ctx.i18n.lang)
+        unique_school_name(tr_, name)
+        sid = db.run("INSERT INTO schools(name, language, created_at) VALUES(?,?,?)",
+                     name, language, now_ms())
+        return {"id": sid, "name": name, "language": language}
+
+    @router.put("/api/admin/schools/{school_id}", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_update_school(school_id: int, body: SchoolIn, request: Request):
+        """Rename and/or change the language (send only what changes). Teachers
+        see the new name on their next page load; running lessons switch the
+        students' language at once."""
+        tr_ = tr(request)
+        school = db.one("SELECT name, language FROM schools WHERE id=?", school_id)
+        if not school:
+            raise HTTPException(404, tr_("err.school_not_found"))
+        name = school["name"] if body.name is None else checked_name(tr_, body.name)
+        language = (school["language"] if body.language is None
+                    else checked_language(tr_, body.language))
+        unique_school_name(tr_, name, school_id)
+        db.run("UPDATE schools SET name=?, language=? WHERE id=?", name, language, school_id)
+        await live.school_language_changed(school_id, language)
+        return {"id": school_id, "name": name, "language": language}
+
+    @router.delete("/api/admin/schools/{school_id}", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_delete_school(school_id: int, request: Request):
+        """Only an empty school can be deleted: teachers (with all their data)
+        have to be deleted first, so nothing disappears by accident."""
+        tr_ = tr(request)
+        if not db.one("SELECT 1 FROM schools WHERE id=?", school_id):
+            raise HTTPException(404, tr_("err.school_not_found"))
+        if db.one("SELECT 1 FROM teachers WHERE school_id=?", school_id):
+            raise HTTPException(409, tr_("err.school_not_empty"))
+        db.run("DELETE FROM schools WHERE id=?", school_id)
+        return {"ok": True}
+
+    # ------------------------------------------------------------ teachers
+    @router.get("/api/admin/teachers", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_teachers():
+        return db.q("SELECT t.id, t.name, t.active, t.created_at, t.school_id, s.name AS school, "
+                    "(SELECT COUNT(*) FROM teacher_tokens k WHERE k.teacher_id=t.id) AS devices, "
+                    "(SELECT COUNT(*) FROM courses c WHERE c.teacher_id=t.id AND c.archived=0) AS courses "
+                    "FROM teachers t JOIN schools s ON s.id=t.school_id "
+                    "ORDER BY s.name COLLATE NOCASE, t.active DESC, t.name")
+
+    @router.post("/api/admin/teachers", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_create_teacher(body: TeacherIn, request: Request):
+        tr_ = tr(request)
+        name = body.clean_name(tr_)
+        if not db.one("SELECT 1 FROM schools WHERE id=?", body.school_id):
+            raise HTTPException(404, tr_("err.school_not_found"))
+        tid = db.run("INSERT INTO teachers(school_id, name, created_at) VALUES(?,?,?)",
+                     body.school_id, name, now_ms())
+        return {"id": tid, "setup": ctx.create_setup_code(tid)}
+
+    @router.post("/api/admin/teachers/{teacher_id}/setup-code", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_setup_code(teacher_id: int):
+        if not db.one("SELECT 1 FROM teachers WHERE id=? AND active=1", teacher_id):
+            raise HTTPException(404)
+        return ctx.create_setup_code(teacher_id)
+
+    @router.post("/api/admin/teachers/{teacher_id}/deactivate", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_deactivate(teacher_id: int):
+        with db.transaction():
+            db.run("UPDATE teachers SET active=0 WHERE id=?", teacher_id)
+            db.run("DELETE FROM teacher_tokens WHERE teacher_id=?", teacher_id)
+            db.run("DELETE FROM setup_codes WHERE teacher_id=?", teacher_id)
+        for s in [s for s in live.sessions.values() if s.teacher_id == teacher_id]:
+            await live.end_session(s)
+        return {"ok": True}
+
+    @router.delete("/api/admin/teachers/{teacher_id}", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_delete_teacher(teacher_id: int):
+        """Delete a teacher with all courses, question sets and results.
+        Student devices stay (they may belong to other teachers' courses)."""
+        if not db.one("SELECT 1 FROM teachers WHERE id=?", teacher_id):
+            raise HTTPException(404)
+        for s in [s for s in live.sessions.values() if s.teacher_id == teacher_id]:
+            await live.end_session(s)
+        sessions = "SELECT id FROM sessions WHERE teacher_id=?"
+        courses = "SELECT id FROM courses WHERE teacher_id=?"
+        # Children before parents (foreign keys are enforced); all or nothing.
+        with db.transaction():
+            db.run(f"DELETE FROM answers WHERE round_id IN "
+                   f"(SELECT id FROM rounds WHERE session_id IN ({sessions}))", teacher_id)
+            db.run(f"DELETE FROM rounds WHERE session_id IN ({sessions})", teacher_id)
+            db.run("DELETE FROM sessions WHERE teacher_id=?", teacher_id)
+            db.run("DELETE FROM question_sets WHERE teacher_id=?", teacher_id)
+            db.run(f"UPDATE question_sets SET course_id=NULL WHERE course_id IN ({courses})",
+                   teacher_id)  # defensive: sets of other teachers never point here
+            db.run(f"DELETE FROM enrollments WHERE course_id IN ({courses})", teacher_id)
+            db.run("DELETE FROM courses WHERE teacher_id=?", teacher_id)
+            db.run("DELETE FROM teacher_tokens WHERE teacher_id=?", teacher_id)
+            db.run("DELETE FROM setup_codes WHERE teacher_id=?", teacher_id)
+            db.run("DELETE FROM teachers WHERE id=?", teacher_id)
+        return {"ok": True}
+
+    return router

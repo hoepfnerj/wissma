@@ -1,0 +1,16 @@
+{
+  "name": "wissma-web",
+  "private": true,
+  "type": "module",
+  "description": "Front end of wissma (TypeScript sources in web/src, bundled to static/js)",
+  "scripts": {
+    "build": "tsc --noEmit -p web && node web/build.mjs",
+    "build:fast": "node web/build.mjs",
+    "watch": "node web/build.mjs --watch",
+    "typecheck": "tsc --noEmit -p web"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}

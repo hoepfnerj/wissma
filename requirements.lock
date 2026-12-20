@@ -1,0 +1,27 @@
+# Exact versions for the Docker image and deployments (Python 3.12, Linux).
+# Edit requirements.txt (direct dependencies), then regenerate this file:
+#   pip install --dry-run --ignore-installed --report report.json --only-binary=:all: \
+#     --platform manylinux2014_x86_64 --python-version 3.12 --target tmp -r requirements.txt
+# and copy name==version of every entry in report.json "install". Markers
+# (like uvloop's) are evaluated on the machine running pip, so check them by hand.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+fastapi==0.168.3
+h11==0.16.0
+httptools==0.9.0
+idna==3.22
+opentelemetry-api==1.46.2
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-dotenv==1.2.4
+PyYAML==6.0.5
+starlette==1.11.2
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+uvicorn==0.58.0
+uvloop==0.24.0; sys_platform != "win32"
+watchfiles==1.3.0
+websockets==17.4

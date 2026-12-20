@@ -1,0 +1,13 @@
+.venv/
+data/
+__pycache__/
+.pytest_cache/
+tests/screens/
+.env
+*.db
+*.db-*
+.claude/
+tools/test.html
+.tools/
+node_modules/
+static/js/
