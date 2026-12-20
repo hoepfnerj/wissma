@@ -16,7 +16,7 @@ personenbezogenen Daten.
 </table>
 
 * **Schülerinnen und Schüler** — `https://<host>/` (als Web-App auf dem Home-Bildschirm installiert)
-* **Lehrkräfte** — `https://<host>/t`
+* **Lehrkräfte** — `https://<host>/teacher`
 * **Admin** — `https://<host>/admin` (Schulen und ihre Lehrkräfte anlegen, Einrichtungs-Codes ausgeben)
 
 ## So funktioniert es

@@ -99,4 +99,4 @@ class AppContext:
         expires = now_ms() + SETUP_CODE_TTL_MS
         self.db.run("INSERT INTO setup_codes(code, teacher_id, expires_at) VALUES(?,?,?)",
                     code, teacher_id, expires)
-        return {"code": f"{code[:4]}-{code[4:]}", "link": f"/t?setup={code}", "expires_at": expires}
+        return {"code": f"{code[:4]}-{code[4:]}", "link": f"/teacher?setup={code}", "expires_at": expires}

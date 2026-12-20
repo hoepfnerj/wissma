@@ -35,6 +35,11 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=2)" || exit 1
 
 # Exactly ONE worker: the live lesson state is kept in memory.
-# --proxy-headers: correct client scheme/host when running behind Caddy.
-CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", \
-     "--workers", "1", "--ws-max-size", "65536", "--ws-ping-interval", "20", "--ws-ping-timeout", "20", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# --proxy-headers: client IP/scheme from Caddy, but ONLY if the connection comes
+# from a trusted proxy (loopback / private Docker networks). Never "*": otherwise
+# anyone could forge X-Forwarded-For and dodge the per-IP brute-force limits.
+# Override with WISSMA_TRUSTED_PROXIES (comma separated IPs/CIDRs).
+ENV WISSMA_TRUSTED_PROXIES="127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+CMD exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 \
+    --workers 1 --ws-max-size 65536 --ws-ping-interval 20 --ws-ping-timeout 20 \
+    --proxy-headers --forwarded-allow-ips "$WISSMA_TRUSTED_PROXIES"

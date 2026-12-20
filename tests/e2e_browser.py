@@ -244,7 +244,7 @@ def run(cdp):
     assert t.js("document.querySelector('[data-course-meta]').textContent") == "Physik · Klasse 9a"
     course = next(c for c in http("GET", "/api/teacher/courses", None, token) if c["name"] == "Physik 9a")
     assert course["subject"] == "Physik" and course["class_name"] == "9a"
-    t.goto("/t#/")
+    t.goto("/teacher#/")
     # an older set of the same course (must NOT be preselected later)
     http("POST", "/api/teacher/sets", {"title": "Alte Stunde", "questions": [
         {"text": "Alt?", "options": ["ja", "nein"], "correct": 0}],
@@ -327,7 +327,7 @@ def run(cdp):
     assert len(copied["questions"]) == 4
 
     # course page: sets sorted by date, today's highlighted
-    t.goto(f"/t#/course/{course['id']}")
+    t.goto(f"/teacher#/course/{course['id']}")
     t.wait("document.querySelectorAll('.list-item').length>=2")
     titles = t.js("[...document.querySelectorAll('a.list-item strong')].map(x=>x.textContent)")
     assert titles[:2] == ["Mechanik", "Alte Stunde"], titles
@@ -344,7 +344,7 @@ def run(cdp):
     studs[0].shot("04_student_idle")
 
     # course page: "Neuer Name" keeps the join tab open
-    t.goto(f"/t#/course/{course['id']}")
+    t.goto(f"/teacher#/course/{course['id']}")
     t.cdp.call("Page.reload", session=t.s)  # same URL as before -> force reload
     time.sleep(0.8)
     t.wait("document.querySelectorAll('tr[data-row]').length===2")
@@ -355,7 +355,7 @@ def run(cdp):
     assert t.js("document.querySelector('[data-panel=join]').hidden") is False
 
     # --- teacher starts lesson
-    t.goto("/t#/")
+    t.goto("/teacher#/")
     t.wait("!!document.querySelector('[data-start]')")
     t.shot("05_dashboard")
     assert "läuft" not in t.js("document.body.innerText")
@@ -375,7 +375,7 @@ def run(cdp):
     t.click("[data-act=end]")
     t.click("#modal [data-ok]")
     t.wait("location.hash.startsWith('#/report/')")
-    t.goto("/t#/")
+    t.goto("/teacher#/")
     t.wait("!!document.querySelector('[data-start]')")
     t.click("[data-start]")
     t.wait("!!document.querySelector('#conn') && document.querySelector('#conn').innerText.includes('2 verbunden')")
@@ -544,7 +544,7 @@ def run(cdp):
                     (course["id"], tid, now - k * day, now - k * day + 3_600_000))
     con.commit()
     con.close()
-    t.goto(f"/t#/course/{course['id']}")
+    t.goto(f"/teacher#/course/{course['id']}")
     t.cdp.call("Page.reload", session=t.s)
     t.wait("!!document.querySelector('#pastSessions .pager')")
     assert t.js("document.querySelectorAll('#pastSessions .list-item').length") == 5
@@ -592,16 +592,16 @@ def run(cdp):
         found = [w for w in german if w in text]
         assert not found, f"{where}: German words {found}\n{text[:600]}"
 
-    t.goto("/t#/")
+    t.goto("/teacher#/")
     t.cdp.call("Page.reload", session=t.s)
     t.wait("document.body.innerText.includes('My courses') && !!document.querySelector('[data-start]')")
     no_german(t, "dashboard")
     t.shot("21_en_dashboard")
-    t.goto(f"/t#/course/{course['id']}")
+    t.goto(f"/teacher#/course/{course['id']}")
     t.wait("document.body.innerText.includes('Past lessons')")
     assert "Page 1 of 2 · 7 lessons" in t.js("document.querySelector('#pastSessions .pager').textContent")
     no_german(t, "course")
-    t.goto(f"/t#/set/{s['id']}")
+    t.goto(f"/teacher#/set/{s['id']}")
     t.wait("document.querySelectorAll('.qcard').length===4")
     assert t.js("document.querySelector('[data-f=text]').placeholder") == "Question"
     t.click("[data-mode=text]")
@@ -614,7 +614,7 @@ def run(cdp):
     t.click("[data-mode=form]")
     t.wait("document.querySelectorAll('.qcard').length===4")
 
-    t.goto("/t#/")
+    t.goto("/teacher#/")
     t.wait("!!document.querySelector('[data-start]')")
     t.click(f"[data-start='{course['id']}']")
     t.wait("!!document.querySelector('#conn') && document.querySelector('#conn').innerText.includes('2 connected')")

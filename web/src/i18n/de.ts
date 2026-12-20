@@ -182,7 +182,7 @@ export const DE: Dict = {
   "t.add_device": "📱 Weiteres eigenes Gerät einrichten",
   "t.new_course": "Neuer Kurs",
   "t.add_device_title": "Weiteres Gerät einrichten",
-  "t.add_device_html": "Öffne auf dem anderen Gerät <strong>{host}/t</strong> und gib diesen Code ein:",
+  "t.add_device_html": "Öffne auf dem anderen Gerät <strong>{host}/teacher</strong> und gib diesen Code ein:",
   "t.add_device_link": "Oder öffne diesen Link dort:",
   "t.add_device_valid": "Gültig für 7 Tage, nur einmal verwendbar.",
   "t.copy_link": "Link kopieren",

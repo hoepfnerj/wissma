@@ -15,7 +15,7 @@ store, no personal data.
 </table>
 
 * **Students** — `https://<host>/` (installed as a home-screen web app)
-* **Teachers** — `https://<host>/t`
+* **Teachers** — `https://<host>/teacher`
 * **Admin** — `https://<host>/admin` (create schools and their teachers, hand out setup codes)
 
 ## How it works
@@ -153,6 +153,10 @@ bundled Caddy for automatic HTTPS: `docker compose --profile https up -d --build
 the app stays reachable directly on port 8000 and bypasses Caddy (Docker
 publishes ports past the host firewall, e.g. ufw). Only 22, 80 and 443 should
 be reachable from outside.
+The app only trusts `X-Forwarded-For` from loopback and private networks
+(`WISSMA_TRUSTED_PROXIES`, comma-separated IPs/CIDRs); this keeps the per-IP
+brute-force limits meaningful. Docker's port publishing can make direct
+connections look private, which is another reason to bind to `127.0.0.1`.
 Backup: `docker compose exec wissma python -c "import sqlite3; sqlite3.connect('data/wissma.db').backup(sqlite3.connect('data/backup.db'))"`
 and copy `data/backup.db` out with `docker compose cp wissma:/app/data/backup.db .`.
 

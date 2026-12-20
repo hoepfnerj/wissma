@@ -63,10 +63,10 @@ def one_language(cdp, lang):
         p.goto(f"/j/{course['join_code']}")
         studs.append(p)
     t = e2e.Page(cdp, f"teacher-{lang}", 1280, 860)
-    t.goto("/t")
+    t.goto("/teacher")
     t.js(f"localStorage.setItem('wissma.teacher.token', {json.dumps(token)}); "
          f"localStorage.setItem('wissma.lang.teacher', {json.dumps(lang)})")
-    t.goto(f"/t#/live/{sid}")
+    t.goto(f"/teacher#/live/{sid}")
     t.cdp.call("Page.reload", session=t.s)
     t.wait("!!document.querySelector('#conn') && document.querySelectorAll('.qrow').length===2", 15)
     t.wait("document.querySelector('#conn').innerText.includes('2')")

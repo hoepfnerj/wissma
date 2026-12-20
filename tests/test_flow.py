@@ -819,7 +819,7 @@ def test_language_per_school(client):
 
 def test_pages_use_default_language_and_admin_follows_x_lang(client):
     # no school known: German; the pages switch to their school's language themselves
-    for path in ("/", "/j/ABCD", "/t", "/admin"):
+    for path in ("/", "/j/ABCD", "/teacher", "/admin"):
         html = client.get(path).text
         assert '<html lang="de">' in html and "{{" not in html, path
     assert client.get("/manifest-teacher.webmanifest").json()["lang"] == "de"

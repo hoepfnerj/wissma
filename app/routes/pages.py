@@ -64,13 +64,13 @@ def build(ctx: AppContext) -> APIRouter:
     async def manifest_teacher():
         return JSONResponse({
             "name": f"{t_('app.name')} – {t_('page.teacher_short')}", "short_name": t_("page.teacher_short"),
-            "lang": ctx.i18n.lang, "start_url": "/t", "scope": "/", "display": "standalone",
+            "lang": ctx.i18n.lang, "start_url": "/teacher", "scope": "/", "display": "standalone",
             "background_color": "#f4f6fb", "theme_color": "#3b5bdb",
             "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
                       {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"}],
         }, media_type="application/manifest+json")
 
-    @router.get("/t", response_class=HTMLResponse)
+    @router.get("/teacher", response_class=HTMLResponse)
     async def teacher_page():
         return page("teacher.html")
 

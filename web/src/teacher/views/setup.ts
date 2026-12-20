@@ -28,7 +28,7 @@ export function viewSetup(): void {
       });
       app.token = res.token;
       localStorage.setItem(TOKEN_KEY, res.token);
-      history.replaceState(null, "", "/t#/");
+      history.replaceState(null, "", "/teacher#/");
       toast(t("t.welcome", { name: res.teacher.name }), "ok");
       app.route();
     } catch (err) {
