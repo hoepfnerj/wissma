@@ -30,6 +30,11 @@ services:
     profiles: ["https"]
     restart: unless-stopped
     depends_on: [wissma]
+    # Caddy holds one connection per student on each side (browser and app)
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     environment:
       WISSMA_DOMAIN: ${WISSMA_DOMAIN:-}   # set in .env, e.g. WISSMA_DOMAIN=wissma.example.de
     ports:
