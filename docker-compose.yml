@@ -9,6 +9,11 @@ services:
     # Set WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest in .env to use the published image
     image: ${WISSMA_IMAGE:-wissma}
     restart: unless-stopped
+    # One WebSocket per student: raise the open-file limit above the common 1024 default
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     environment:
       WISSMA_TZ: ${WISSMA_TZ:-Europe/Berlin}
       # Optional fixed admin token; otherwise one is generated in data/admin_token.txt

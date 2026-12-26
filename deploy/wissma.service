@@ -11,6 +11,8 @@ Environment=WISSMA_DB=/opt/wissma/data/wissma.db
 ExecStart=/opt/wissma/.venv/bin/uvicorn app.main:create_app --factory \
     --host 127.0.0.1 --port 8000 --proxy-headers \
     --ws-ping-interval 20 --ws-ping-timeout 20 --ws-max-size 65536
+# One WebSocket per student: raise the open-file limit above the common 1024 default
+LimitNOFILE=65536
 Restart=always
 RestartSec=2
 

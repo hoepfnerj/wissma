@@ -118,8 +118,10 @@ export async function copyText(text: string, what: string = t("t.text")): Promis
     await navigator.clipboard.writeText(text);
     toast(t("t.copied", { what }), "ok");
   } catch {
-    openModal(`<h2>${esc(what)}</h2><textarea rows="10" readonly>${esc(text)}</textarea>
-      <div class="row end"><button onclick="document.getElementById('modal').classList.add('hidden')">${t("close")}</button></div>`);
+    // no inline onclick: the Content-Security-Policy in deploy/Caddyfile forbids inline scripts
+    const box = openModal(`<h2>${esc(what)}</h2><textarea rows="10" readonly>${esc(text)}</textarea>
+      <div class="row end"><button data-x>${t("close")}</button></div>`);
+    $("[data-x]", box).onclick = () => closeModal();
   }
 }
 

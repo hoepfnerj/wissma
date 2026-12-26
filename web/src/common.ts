@@ -182,7 +182,10 @@ export class LiveSocket {
   private schedule(): void {
     if (this.stopped) return;
     clearTimeout(this.reconnectTimer);
-    const delay = Math.min(8000, 400 * 2 ** this.retry++);
+    // Exponential backoff (400 ms … 8 s) with jitter, so a whole class of iPads does not
+    // reconnect in lockstep after a server restart.
+    const cap = Math.min(8000, 400 * 2 ** this.retry++);
+    const delay = cap * (0.5 + Math.random() / 2);
     this.reconnectTimer = setTimeout(() => this.connect(), delay);
   }
 

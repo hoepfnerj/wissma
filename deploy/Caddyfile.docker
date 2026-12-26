@@ -1,7 +1,36 @@
 # Used by docker-compose (profile "https"). The domain comes from WISSMA_DOMAIN.
 # Caddy obtains and renews the HTTPS certificate automatically; WebSockets
-# are proxied out of the box.
+# are proxied out of the box. Keep this file in sync with deploy/Caddyfile.
+{
+	servers {
+		timeouts {
+			read_header 10s   # slow-loris protection (WebSockets are not affected)
+			idle 2m
+		}
+	}
+}
+
 {$WISSMA_DOMAIN} {
 	encode gzip
+
+	# Only JSON/form-sized bodies are ever sent to the app.
+	request_body {
+		max_size 2MB
+	}
+
+	header {
+		# Browsers remember to use HTTPS only (1 year). No "preload"/"includeSubDomains":
+		# the domain may be a subdomain of something that is not HTTPS-only.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# No inline scripts, nothing from other sites. Inline *styles* are used by the pages.
+		# wss://{host} is listed explicitly because older Safari ignores 'self' for WebSockets.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss://{host}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
 	reverse_proxy wissma:8000
 }
