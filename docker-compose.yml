@@ -3,8 +3,17 @@
 # Server with HTTPS:     set WISSMA_DOMAIN and WISSMA_PORT=127.0.0.1:8000 in .env
 #                        (so the app is reachable ONLY through Caddy), then
 #                        docker compose --profile https up -d --build
+# Docker keeps container logs forever by default. Rotate them: at most 3 x 10 MB per
+# container (the logs contain client IP addresses, so don't keep them longer than needed).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   wissma:
+    logging: *logging
     build: .
     # Set WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest in .env to use the published image
     image: ${WISSMA_IMAGE:-wissma}
@@ -28,6 +37,7 @@ services:
   caddy:
     image: caddy:2
     profiles: ["https"]
+    logging: *logging
     restart: unless-stopped
     depends_on: [wissma]
     # Caddy holds one connection per student on each side (browser and app)
