@@ -79,7 +79,7 @@ def _call(messages: list[dict]) -> str:
     except urllib.error.HTTPError as e:
         detail = e.read(500).decode("utf-8", "replace") if hasattr(e, "read") else ""
         log.warning("Mistral API returned HTTP %s: %s", e.code, detail)
-        # 429 = free-tier limit reached; everything else (401 bad key, 5xx ...) is a provider problem
+        # 429 = rate limit of the account reached; everything else (401 bad key, 5xx ...) is a provider problem
         if e.code == 429:
             raise AIError(429, "err.ai_busy") from None
         if e.code in (401, 402, 403):  # bad key, no plan/budget, no access: the admin must fix it

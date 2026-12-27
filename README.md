@@ -149,7 +149,7 @@ WISSMA_MISTRAL_API_KEY=     # optional, see "AI question generation"
 ```
 
 **AI question generation (optional).** With a [Mistral](https://console.mistral.ai) API key
-(the free tier is enough for a few quizzes a day) in `WISSMA_MISTRAL_API_KEY`, the
+(a paid account with credits; a quiz costs a fraction of a cent) in `WISSMA_MISTRAL_API_KEY`, the
 question editor's "Generate with AI" dialog gets a "Generate questions directly" button: the server asks
 Mistral for draft questions (model `WISSMA_MISTRAL_MODEL`, default `mistral-small-latest`) and
 appends them to the set for the teacher to review. Only topic, subject, grade and the
