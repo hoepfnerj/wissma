@@ -1082,3 +1082,17 @@ def test_admin_page_shows_version_even_when_logged_out(client):
     version = client.app.state.ctx.version
     html = client.get("/admin").text  # no token: the login screen is what the page shows
     assert f"<code>{version}</code>" in html and "{{VERSION}}" not in html
+
+
+def test_admin_sees_whether_and_when_teacher_joined(client):
+    sid = make_school(client)
+    r = client.post("/api/admin/teachers", json={"name": "Herr Neu", "school_id": sid}, headers=admin(client))
+    code = r.json()["setup"]["code"]
+    row = lambda: next(t for t in client.get("/api/admin/teachers", headers=admin(client)).json()
+                       if t["name"] == "Herr Neu")
+    assert row()["joined_at"] is None and row()["last_active"] is None   # setup code not used yet
+    token = client.post("/api/teacher/claim", json={"code": code}).json()["token"]
+    joined = row()["joined_at"]
+    assert joined and row()["last_active"] >= joined
+    client.get("/api/teacher/me", headers={"Authorization": f"Bearer {token}"})
+    assert row()["joined_at"] == joined and row()["last_active"] >= joined  # joined stays, activity moves

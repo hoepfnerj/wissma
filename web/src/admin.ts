@@ -97,13 +97,20 @@ function renderSchools(schools: AdminSchool[]): void {
 
 let teachers: AdminTeacher[] = [];
 
+/** Has the teacher set up a device with the setup code yet, and when? */
+function joinedCell(x: AdminTeacher): string {
+  if (!x.active) return "–";
+  if (!x.joined_at) return `<span class="muted">${t("a.not_joined")}</span>`;
+  return `✓ ${formatDate(x.joined_at)}${x.last_active ? `<br><span class="muted">${t("a.last_active", { date: formatDate(x.last_active) })}</span>` : ""}`;
+}
+
 /** Teacher table: only the teachers of the school chosen in the dropdown
  * (all of them while no school is chosen). */
 function renderTeachers(): void {
   const school = $<HTMLSelectElement>("#newTeacher select").value;
   const rows = school ? teachers.filter((x) => String(x.school_id) === school) : teachers;
-  $("#teachers").innerHTML = rows.length ? `<tr><th>${t("a.col_name")}</th><th>${t("a.col_school")}</th><th>${t("a.col_devices")}</th><th>${t("a.col_courses")}</th><th>${t("a.col_since")}</th><th></th></tr>` +
-    rows.map((x) => `<tr style="${x.active ? "" : "opacity:.45"}"><td>${esc(x.name)}</td><td>${esc(x.school)}</td><td>${x.devices}</td>
+  $("#teachers").innerHTML = rows.length ? `<tr><th>${t("a.col_name")}</th><th>${t("a.col_school")}</th><th>${t("a.col_joined")}</th><th>${t("a.col_devices")}</th><th>${t("a.col_courses")}</th><th>${t("a.col_since")}</th><th></th></tr>` +
+    rows.map((x) => `<tr style="${x.active ? "" : "opacity:.45"}"><td>${esc(x.name)}</td><td>${esc(x.school)}</td><td class="small">${joinedCell(x)}</td><td>${x.devices}</td>
       <td>${x.courses}</td><td class="small">${formatDate(x.created_at)}</td>
       <td style="text-align:right">${x.active ? `<button class="icon" data-code="${x.id}" data-name="${esc(x.name)}">${t("a.new_code")}</button>
       <button class="icon" data-off="${x.id}" data-name="${esc(x.name)}">${t("a.deactivate")}</button>` : `<span class="muted small">${t("a.deactivated")}</span>`}

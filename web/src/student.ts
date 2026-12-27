@@ -384,14 +384,19 @@ function renderLanding(): void {
   app.classList.remove("has-board");
   // Install button: Android/Chrome can install with one tap (browser prompt); iOS Safari only
   // allows "Share -> Add to Home Screen", so the button shows the steps. Not in the installed app.
-  const install = installReady()
-    ? `<button class="ghost" data-act="install" style="margin-top:.5rem">${t("s.install_btn")}</button>` : "";
+  const canInstall = installReady();
+  // Installing comes first and is the prominent button; joining follows (plain, not primary).
+  const install = canInstall ? `<button class="primary big" data-act="install">${t("s.install_btn")}</button>` : "";
+  const steps = t(canInstall ? "s.new_steps_install_html" : "s.new_steps_html");
   app.innerHTML = `<div class="center">
     <div class="avatar">👋</div>
     <h1>wissma</h1>
-    <p class="muted">${t("s.join_hint")}</p>
-    <button class="primary big" data-act="join">${t("s.join_btn")}</button>
     ${install}
+    <button class="${canInstall ? "big" : "primary big"}" data-act="join">${t("s.join_btn")}</button>
+    <div class="card new-here">
+      <strong>${t("s.new_title")}</strong>
+      <ol>${steps}</ol>
+    </div>
   </div>`;
 }
 

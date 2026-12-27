@@ -85,6 +85,9 @@ def build(ctx: AppContext) -> APIRouter:
     async def admin_teachers():
         return db.q("SELECT t.id, t.name, t.active, t.created_at, t.school_id, s.name AS school, "
                     "(SELECT COUNT(*) FROM teacher_tokens k WHERE k.teacher_id=t.id) AS devices, "
+                    "(SELECT MIN(k.created_at) FROM teacher_tokens k WHERE k.teacher_id=t.id) AS joined_at, "
+                    "(SELECT MAX(COALESCE(k.last_used, k.created_at)) FROM teacher_tokens k "
+                    "WHERE k.teacher_id=t.id) AS last_active, "
                     "(SELECT COUNT(*) FROM courses c WHERE c.teacher_id=t.id AND c.archived=0) AS courses "
                     "FROM teachers t JOIN schools s ON s.id=t.school_id "
                     "ORDER BY s.name COLLATE NOCASE, t.active DESC, t.name")

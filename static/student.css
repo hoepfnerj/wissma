@@ -163,3 +163,8 @@ body { min-height: 100vh; min-height: 100dvh; user-select: none; -webkit-user-se
 /* paused round: frozen timer */
 .timer.paused { color: #b7791f; }
 .paused-tag { background: #fff1d6; color: #8a5a00; font-size: .85rem; padding: .1rem .6rem; border-radius: 999px; }
+
+/* "New here?" box on the start page */
+.new-here { margin-top: 1.2rem; text-align: left; max-width: 22rem; }
+.new-here ol { margin: .4rem 0 0; padding-left: 1.3rem; }
+.new-here li { margin: .2rem 0; }

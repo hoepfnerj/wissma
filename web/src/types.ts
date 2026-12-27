@@ -207,6 +207,8 @@ export interface AdminTeacher {
   created_at: number;
   devices: number;
   courses: number;
+  joined_at: number | null;   // first time a device was set up with the setup code
+  last_active: number | null; // last time a teacher device used the app
 }
 
 export interface SetupCode {
