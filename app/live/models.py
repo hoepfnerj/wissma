@@ -75,6 +75,7 @@ class Session:
         self.school_name = teacher.get("school", "")
         self.lang = teacher["lang"]  # language of the school; students see the lesson in it
         self.started_at = now_ms()
+        self.last_teacher_activity = self.started_at  # commands, opening/leaving the live page
         self.phase = "lobby"  # lobby | open | closed | revealed
         self.round: Round | None = None
         self.rounds: list[Round] = []
@@ -83,4 +84,6 @@ class Session:
         self.timer: asyncio.Task | None = None
         self.board_cache: list[dict] | None = None  # final leaderboard
         self.scores_cache: dict[str, int] | None = None  # points per device
+        self.excluded: set[str] = set()  # devices parked in another running lesson, back when it ends
+        self.join_locked = False  # teacher closed the course for new students during this lesson
         self.show_board = True  # shown by default; the teacher can hide it on the iPads

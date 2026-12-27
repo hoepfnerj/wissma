@@ -35,6 +35,7 @@ export async function viewLive(sessionId: string): Promise<void> {
       <span class="conn" id="conn"></span>
       <span class="spacer"></span>
       <button data-cmd="board" id="boardBtn" title="${esc(t("t.board_title"))}">${t("t.board_show")}</button>
+      <button data-cmd="lock" id="lockBtn" title="${esc(t("t.lock_title"))}">${t("t.lock")}</button>
       <button data-cmd="pause" id="pauseBtn" title="${esc(t("t.pause_title"))}">${t("t.pause")}</button>
       <button class="danger" data-act="end">${t("t.end_lesson")}</button>
     </div>

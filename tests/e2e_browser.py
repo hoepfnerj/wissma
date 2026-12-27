@@ -446,11 +446,9 @@ def run(cdp):
     assert "Newton" not in t.js("document.querySelector('#current').innerText")  # old result gone
     assert t.js("document.querySelector('#preview').classList.contains('hidden')") is True
     t.shot("11c_live_next_preview")
-    # back to the result and forth again
-    t.click("#current [data-unpick]")
-    t.wait("document.querySelector('#current').innerText.includes('Newton')")
-    t.click("#current [data-show-next]")
-    t.wait("document.querySelector('#current .not-started') !== null")
+    # picking the next question after a reveal sends the iPads back to the waiting view
+    for p in studs:
+        p.wait("document.body.innerText.includes('warte auf nächste Frage')")
     time.sleep(0.5)
     assert "Frage 2" not in studs[0].js("document.body.innerText")
     t.click("#current [data-next]")
@@ -490,18 +488,10 @@ def run(cdp):
     studs[1].js("[...document.querySelectorAll('.opt')].find(b=>b.innerText.includes('falsch 1')).click()")
     t.wait("document.querySelector('#current [data-reveal]') !== null")
     t.click("[data-reveal]")
+    # the leaderboard is only shown while waiting, never during a question or its reveal
     for p in studs:
-        p.wait("!!document.querySelector('#board li')")
-        assert p.js("document.querySelectorAll('#board li').length") == 2
-        assert p.js("document.querySelectorAll('#board li.me').length") == 1
-        # below the answers
-        assert p.js("document.querySelector('.options').compareDocumentPosition(document.querySelector('#board')) & 4")
-    assert studs[0].js("document.querySelector('#board li.me .crown') !== null")  # 2 points -> gold
-    assert studs[1].js("document.querySelector('#board li.me .crown') === null")  # 0 points
-    assert studs[0].js("document.querySelector('#board li.me .pts').textContent") == "2"
-    assert studs[0].js("document.querySelector('#board .board-me') !== null")  # has points
-    assert studs[1].js("document.querySelector('#board .board-me')") is None   # 0 points: no rank text
-    studs[0].shot("12c_student_final_board")
+        p.wait("document.body.innerText.includes('Richtig') || document.body.innerText.includes('Leider falsch')")
+        assert p.js("document.querySelector('#board')") is None
 
     # quick A-D round
     t.click("[data-quick=abcd]")
@@ -530,8 +520,18 @@ def run(cdp):
     t.wait("location.hash.startsWith('#/report/')")
     t.wait("document.body.innerText.includes('Antworten je Gerät')")
     t.shot("15_report")
+    # lesson over: every iPad first shows the points of this lesson ...
     for p in studs:
-        p.wait("document.body.innerText.includes('Warte auf deine Lehrkraft')")
+        p.wait("document.body.innerText.includes('Stunde beendet')")
+        assert p.js("document.querySelector('#board')") is None
+    assert int(studs[0].js("document.querySelector('.recap-points').textContent")) >= 1
+    studs[0].shot("15c_student_recap")
+    # ... "Weiter" (or 15 seconds) leads to the waiting view with the general leaderboard
+    studs[0].click("[data-act=recap-ok]")
+    studs[0].wait("document.body.innerText.includes('Warte auf deine Lehrkraft')")
+    studs[0].wait("!!document.querySelector('#board li.me')")
+    studs[1].wait("document.body.innerText.includes('Warte auf deine Lehrkraft')", 25)
+    studs[1].wait("!!document.querySelector('#board li.me')")
 
     # past lessons are paged (5 per page): add 6 older ended lessons directly in the DB
     import sqlite3
@@ -608,8 +608,12 @@ def run(cdp):
     t.wait("document.querySelector('#parseInfo').innerText.includes('4 questions recognized')")
     t.js("window.__clip = null; navigator.clipboard.writeText = async (x) => { window.__clip = x; }")
     t.click("[data-act=prompt]")
+    t.js("const f=document.querySelector('#modal form'); f.topic.value='Newton'; f.count.value='7'; f.requestSubmit()")
+    t.wait("document.querySelector('#modal [data-copy]') !== null")
+    t.click("#modal [data-copy]")
     t.wait("window.__clip !== null")
-    assert "for the subject Physik on the topic: [TOPIC] for grade 9." in t.js("window.__clip")
+    assert "Create 7 multiple-choice questions for the subject Physik on the topic: Newton for grade 9." in t.js("window.__clip")
+    t.click("#modal [data-x]")
     t.shot("22_en_editor_text")
     t.click("[data-mode=form]")
     t.wait("document.querySelectorAll('.qcard').length===4")
@@ -642,7 +646,10 @@ def run(cdp):
     t.wait("location.hash.startsWith('#/report/') && document.body.innerText.includes('Answers per device')")
     no_german(t, "report")
     t.shot("25_en_report")
-    for p in studs:
+    for p in studs:  # lesson summary in the school's language, then the waiting view
+        p.wait("document.body.innerText.includes('Lesson finished')")
+        no_german(p, "student recap")
+        p.click("[data-act=recap-ok]")
         p.wait("document.body.innerText.includes('Waiting for your teacher')")
     ios.cdp.call("Page.reload", session=ios.s)
     ios.wait("document.body.innerText.includes('Add to Home Screen')")

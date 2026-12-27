@@ -26,10 +26,19 @@ class AppContext:
         # Abuse limits per client IP, generous on purpose: a whole school may sit
         # behind ONE address (30 iPads register within a minute). They stop
         # scripts, not classes.
+        self.max_course_students = 60  # devices per course; stops fake-student floods
         self.limits = {
             "new_device": SlidingLimiter(300, 600),  # registrations per 10 min
-            "bad_join": SlidingLimiter(60, 600),     # wrong course codes per 10 min (4 chars: ~330k codes)
-            "bad_claim": SlidingLimiter(10, 600),    # wrong setup codes per 10 min
+            # wrong course codes per 10 min (5 letters: ~2.5M codes). The per-IP limit is
+            # generous because one student could otherwise lock out a class behind the
+            # same school address; the strict limit is per device.
+            "bad_join": SlidingLimiter(150, 600),
+            "bad_join_device": SlidingLimiter(10, 600),  # per device id
+            # Setup page (exposed, grants a teacher login): strict. Every attempt counts per IP,
+            # wrong ones even stricter, and wrong ones are also capped over ALL addresses.
+            "claim_try": SlidingLimiter(15, 600),    # attempts per IP per 10 min
+            "bad_claim": SlidingLimiter(5, 3600),    # wrong setup codes per IP per hour
+            "bad_claim_all": SlidingLimiter(30, 3600),  # wrong setup codes overall per hour
         }
 
     def t(self, key: str, lang: str | None = None) -> str:

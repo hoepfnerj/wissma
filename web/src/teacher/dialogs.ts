@@ -95,6 +95,33 @@ export function confirmDeleteCourse(name: string): Promise<{ deleteSets: boolean
   });
 }
 
+export interface BusyStudent { nickname: string; emoji: string; course: string; teacher: string }
+
+/** Students of the course that are still in another teacher's running lesson.
+ *  Resolves to "with" (they move to the new lesson), "without" (they stay where
+ *  they are) or null (cancel). */
+export function busyStudentsDialog(students: BusyStudent[]): Promise<"with" | "without" | null> {
+  return new Promise((resolve) => {
+    const rows = students.map((s) => `<li>${esc(s.emoji)} <strong>${esc(s.nickname)}</strong>
+      <span class="muted">– ${esc(s.course)} (${esc(s.teacher)})</span></li>`).join("");
+    const box = openModal(`<p>${t("t.busy_html", { count: students.length })}</p>
+      <ul class="busy-list">${rows}</ul>
+      <div class="row end" style="flex-wrap:wrap">
+        <button data-x>${t("cancel")}</button>
+        <button data-without>${t("t.busy_without")}</button>
+        <button class="primary" data-with>${t("t.busy_with")}</button></div>`);
+    const done = (v: "with" | "without" | null) => () => { closeModal(); resolve(v); };
+    $("[data-x]", box).onclick = done(null);
+    $("[data-without]", box).onclick = done("without");
+    $("[data-with]", box).onclick = done("with");
+    $("[data-with]", box).focus();
+  });
+}
+
+export function confirmDeleteStudents(count: number): Promise<boolean> {
+  return confirmBox(t("t.delete_students_html", { count }), { ok: t("delete"), danger: true });
+}
+
 export function confirmDeleteStudent(name: string): Promise<boolean> {
   return confirmBox(t("t.delete_student_html", { name: esc(name) }), { ok: t("delete"), danger: true });
 }

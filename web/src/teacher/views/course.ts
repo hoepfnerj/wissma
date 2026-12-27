@@ -2,16 +2,19 @@
 import {
   $, esc, formatDate, t, toast,
 } from "../../common";
-import { confirmDeleteCourse, confirmDeleteStudent, copyJoinBtn, copyText, courseDialog } from "../dialogs";
+import { confirmDeleteCourse, confirmDeleteStudent, confirmDeleteStudents, copyJoinBtn, copyText, courseDialog } from "../dialogs";
 import { api, app, view } from "../state";
 import type { Course, CourseDetail, CourseDevice, SessionRow, SetSummary } from "../../types";
 import { crumbs, newSetDialog, pagedSessions, setRows, startButton, startLesson } from "../ui";
 
-function devicesHtml(devices: CourseDevice[]): string {
+function devicesHtml(devices: CourseDevice[], selected: Set<string>): string {
   if (!devices.length) return `<p class="muted">${t("t.no_devices_joined")}</p>`;
-  return `<table>
-    <tr><th>${t("t.col_name")}</th><th>${t("t.col_joined")}</th><th>${t("t.col_last_seen")}</th><th></th></tr>
-    ${devices.map((d) => `<tr data-row="${esc(d.id)}"><td data-name-cell>${esc(d.emoji)} ${esc(d.nickname)}</td>
+  const all = devices.every((d) => selected.has(d.id));
+  return `<div class="row" style="margin-bottom:.5rem">
+      <button class="danger" data-bulk-delete ${selected.size ? "" : "hidden"}>${t("t.delete_selected", { count: selected.size })}</button></div>
+    <table>
+    <tr><th style="width:2rem"><input type="checkbox" data-sel-all title="${esc(t("t.select_all"))}" ${all ? "checked" : ""}></th><th>${t("t.col_name")}</th><th>${t("t.col_joined")}</th><th>${t("t.col_last_seen")}</th><th></th></tr>
+    ${devices.map((d) => `<tr data-row="${esc(d.id)}"><td><input type="checkbox" data-sel="${esc(d.id)}" ${selected.has(d.id) ? "checked" : ""}></td><td data-name-cell>${esc(d.emoji)} ${esc(d.nickname)}</td>
       <td class="small muted">${formatDate(d.joined_at)}</td>
       <td class="small muted">${d.last_seen ? formatDate(d.last_seen) : "–"}</td>
       <td style="text-align:right"><button class="icon" data-reroll="${esc(d.id)}" title="${esc(t("t.new_name_title"))}">${t("t.new_name")}</button>
@@ -20,6 +23,7 @@ function devicesHtml(devices: CourseDevice[]): string {
 }
 
 export async function viewCourse(id: number): Promise<void> {
+  const selected = new Set<string>(); // students ticked for bulk delete; survives the 2 s refresh
   const [c, sets, sessions, courses] = await Promise.all([
     api<CourseDetail>(`/api/teacher/courses/${id}`), api<SetSummary[]>(`/api/teacher/sets?course_id=${id}`),
     api<SessionRow[]>(`/api/teacher/sessions?course_id=${id}`), api<Course[]>("/api/teacher/courses"),
@@ -64,7 +68,7 @@ export async function viewCourse(id: number): Promise<void> {
           <p class="muted small" style="margin-top:.6rem">${t("t.join_other_html", { url: `${esc(location.host)}/join/${esc(c.join_code)}` })}</p>
           <button data-act="copy">${t("t.copy_link")}</button>
         </div>
-        <div id="devTable" style="margin-top:1rem">${devicesHtml(c.devices)}</div>
+        <div id="devTable" style="margin-top:1rem">${devicesHtml(c.devices, selected)}</div>
       </div>
     </section>`;
   // Tabs: the chosen tab survives re-renders; a freshly created course starts on "join".
@@ -82,13 +86,44 @@ export async function viewCourse(id: number): Promise<void> {
   };
   pagedSessions($("#pastSessions"), sessions);
 
+  const renderDevices = (devices: CourseDevice[]) => {
+    for (const x of [...selected]) if (!devices.some((d) => d.id === x)) selected.delete(x);
+    $("#devTable").innerHTML = devicesHtml(devices, selected);
+    $("#devCount").textContent = String(devices.length);
+  };
+  view.onchange = (e) => {
+    const el = e.target as HTMLInputElement;
+    const rows = [...view.querySelectorAll<HTMLInputElement>("[data-sel]")];
+    if (el.matches("[data-sel-all]")) rows.forEach((r) => { r.checked = el.checked; });
+    else if (!el.matches("[data-sel]")) return;
+    selected.clear();
+    rows.filter((r) => r.checked).forEach((r) => selected.add(r.dataset.sel as string));
+    const all = view.querySelector<HTMLInputElement>("[data-sel-all]");
+    if (all) all.checked = rows.length > 0 && selected.size === rows.length;
+    const btn = view.querySelector<HTMLElement>("[data-bulk-delete]");
+    if (btn) {
+      btn.hidden = selected.size === 0;
+      btn.textContent = t("t.delete_selected", { count: selected.size });
+    }
+  };
+  let shown = JSON.stringify(c.devices);
   view.onclick = async (e) => {
     const target = e.target as HTMLElement;
     const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
     const reroll = target.closest<HTMLElement>("[data-reroll]");
     const remove = target.closest<HTMLElement>("[data-remove]");
     const start = target.closest<HTMLElement>("[data-start]");
-    if (start) await startLesson(start.dataset.start as string);
+    const bulk = target.closest<HTMLElement>("[data-bulk-delete]");
+    if (bulk) {
+      const ids = [...selected];
+      if (ids.length && await confirmDeleteStudents(ids.length)) {
+        await api(`/api/teacher/courses/${id}/devices/delete`, { method: "POST", body: { ids } });
+        toast(t("t.students_deleted", { count: ids.length }), "ok");
+        const fresh = await api<CourseDetail>(`/api/teacher/courses/${id}`);
+        shown = JSON.stringify(fresh.devices);
+        renderDevices(fresh.devices);
+      }
+    } else if (start) await startLesson(start.dataset.start as string);
     else if (act === "new-set") await newSetDialog(id);
     else if (act === "copy") copyText(link, t("t.link"));
     else if (act === "rename") {
@@ -111,13 +146,14 @@ export async function viewCourse(id: number): Promise<void> {
       if (await confirmDeleteStudent(remove.dataset.name as string)) {
         await api(`/api/teacher/courses/${id}/devices/${remove.dataset.remove}`, { method: "DELETE" });
         toast(t("t.student_deleted", { name: remove.dataset.name as string }), "ok");
-        remove.closest("tr")?.remove();
-        $("#devCount").textContent = String(view.querySelectorAll("tr[data-row]").length);
+        selected.delete(remove.dataset.remove as string);
+        const fresh = await api<CourseDetail>(`/api/teacher/courses/${id}`);
+        shown = JSON.stringify(fresh.devices);
+        renderDevices(fresh.devices);
       }
     }
   };
   // New students show up on their own: refresh the device list every 2 seconds.
-  let shown = JSON.stringify(c.devices);
   const poll = setInterval(async () => {
     if (document.hidden) return;
     try {
@@ -125,9 +161,8 @@ export async function viewCourse(id: number): Promise<void> {
       const now = JSON.stringify(fresh.devices);
       if (now === shown) return;
       shown = now;
-      $("#devTable").innerHTML = devicesHtml(fresh.devices);
-      $("#devCount").textContent = String(fresh.devices.length);
+      renderDevices(fresh.devices);
     } catch { /* transient error: try again next tick */ }
   }, 2000);
-  app.cleanup = () => { clearInterval(poll); view.onclick = null; };
+  app.cleanup = () => { clearInterval(poll); view.onclick = null; view.onchange = null; };
 }

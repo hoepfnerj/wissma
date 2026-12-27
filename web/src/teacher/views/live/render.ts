@@ -148,6 +148,9 @@ export function renderSide(L: LiveCtx): void {
   const boardBtn = $("#boardBtn");
   boardBtn.textContent = st.show_board ? t("t.board_hide") : t("t.board_show");
   boardBtn.classList.toggle("active", !!st.show_board);
+  const lockBtn = $("#lockBtn");
+  lockBtn.textContent = st.join_locked ? t("t.unlock") : t("t.lock");
+  lockBtn.classList.toggle("active", !!st.join_locked);
   const conn = $("#conn");
   conn.classList.toggle("none", !st.online);
   conn.innerHTML = st.online

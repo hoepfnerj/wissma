@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..context import AppContext
 from ..schemas import ClaimIn, CourseIn
-from ..util import hash_secret, new_code, new_token, now_ms
+from ..util import hash_secret, new_code, new_course_code, new_token, now_ms
 
 
 
@@ -17,7 +17,12 @@ def build(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/teacher/claim")
     async def claim(body: ClaimIn, request: Request):
+        ctx.limit_check("claim_try", request)
         ctx.limit_check("bad_claim", request)
+        if ctx.limits["bad_claim_all"].blocked("*"):  # a distributed guessing attempt
+            raise HTTPException(429, t_("err.too_many", ctx.request_lang(request)),
+                                headers={"Retry-After": "600"})
+        ctx.limits["claim_try"].add(ctx.client_ip(request))
         code = re.sub(r"[^A-Z0-9]", "", body.code.upper())
         row = db.one("SELECT * FROM setup_codes WHERE code=?", code)
         t = None
@@ -27,6 +32,7 @@ def build(ctx: AppContext) -> APIRouter:
                        row["teacher_id"])
         if not t:
             ctx.limits["bad_claim"].add(ctx.client_ip(request))
+            ctx.limits["bad_claim_all"].add("*")
             raise HTTPException(404, t_("err.setup_code", ctx.request_lang(request)))
         db.run("DELETE FROM setup_codes WHERE code=?", code)  # one-time use
         token = new_token()
@@ -57,7 +63,7 @@ def build(ctx: AppContext) -> APIRouter:
     async def create_course(body: CourseIn, t=Depends(ctx.teacher_auth)):
         name, subject, klass = body.clean(ctx.tr(t["lang"]))
         while True:
-            code = new_code(4)
+            code = new_course_code()
             if not db.one("SELECT 1 FROM courses WHERE join_code=?", code):
                 break
         cid = db.run("INSERT INTO courses(teacher_id, name, subject, class_name, join_code, created_at) "
@@ -109,16 +115,31 @@ def build(ctx: AppContext) -> APIRouter:
         points, and the entry in past reports of this course. The iPad itself
         stays (it may be in other courses) and can rejoin with the code."""
         ctx.own_course(t, course_id)
-        with db.transaction():
-            db.run("DELETE FROM enrollments WHERE course_id=? AND device_id=?", course_id, device_id)
-            db.run("DELETE FROM answers WHERE device_id=? AND round_id IN (SELECT r.id FROM rounds r "
-                   "JOIN sessions se ON se.id=r.session_id WHERE se.course_id=?)", device_id, course_id)
-            for r in db.q("SELECT r.id, r.participants FROM rounds r JOIN sessions se ON se.id=r.session_id "
-                          "WHERE se.course_id=? AND r.participants LIKE ?", course_id, f"%{device_id}%"):
-                parts = [d for d in json.loads(r["participants"]) if d != device_id]
-                db.run("UPDATE rounds SET participants=? WHERE id=?", json.dumps(parts), r["id"])
-        await live.device_removed(device_id, course_id)
+        await remove_devices(course_id, [device_id])
         return {"ok": True}
+
+    async def remove_devices(course_id: int, device_ids: list[str]) -> None:
+        with db.transaction():
+            for device_id in device_ids:
+                db.run("DELETE FROM enrollments WHERE course_id=? AND device_id=?", course_id, device_id)
+                db.run("DELETE FROM answers WHERE device_id=? AND round_id IN (SELECT r.id FROM rounds r "
+                       "JOIN sessions se ON se.id=r.session_id WHERE se.course_id=?)", device_id, course_id)
+                for r in db.q("SELECT r.id, r.participants FROM rounds r JOIN sessions se ON se.id=r.session_id "
+                              "WHERE se.course_id=? AND r.participants LIKE ?", course_id, f"%{device_id}%"):
+                    parts = [d for d in json.loads(r["participants"]) if d != device_id]
+                    db.run("UPDATE rounds SET participants=? WHERE id=?", json.dumps(parts), r["id"])
+        for device_id in device_ids:
+            await live.device_removed(device_id, course_id)
+
+    @router.post("/api/teacher/courses/{course_id}/devices/delete")
+    async def remove_many_devices(course_id: int, body: dict, t=Depends(ctx.teacher_auth)):
+        """Delete several students at once (same effect as deleting each one)."""
+        ctx.own_course(t, course_id)
+        ids = body.get("ids")
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids) or len(ids) > 500:
+            raise HTTPException(422)
+        await remove_devices(course_id, list(dict.fromkeys(ids)))
+        return {"ok": True, "deleted": len(ids)}
 
     @router.post("/api/teacher/courses/{course_id}/devices/{device_id}/reroll")
     async def reroll_device(course_id: int, device_id: str, t=Depends(ctx.teacher_auth)):
@@ -129,10 +150,31 @@ def build(ctx: AppContext) -> APIRouter:
         await live.reroll(device_id)
         return db.one("SELECT nickname, emoji FROM devices WHERE id=?", device_id)
 
+    @router.get("/api/teacher/courses/{course_id}/busy-students")
+    async def busy_students(course_id: int, t=Depends(ctx.teacher_auth)):
+        """Who of this course is connected to another teacher's running lesson (shown before starting)."""
+        ctx.own_course(t, course_id)
+        rows = [] if live.session_for_course(course_id) else live.busy_students(course_id, t["id"])
+        return [{k: v for k, v in r.items() if k != "id"} for r in rows]
+
     @router.post("/api/teacher/courses/{course_id}/session")
-    async def start_session(course_id: int, t=Depends(ctx.teacher_auth)):
+    async def start_session(course_id: int, stop_others: bool = False, busy: str = "",
+                            t=Depends(ctx.teacher_auth)):
+        """Start a lesson. A teacher runs only one lesson at a time: another running
+        one is ended only if the client confirmed (`stop_others`), else 409."""
         c = ctx.own_course(t, course_id)
-        s = await live.start_session(c, t)
+        others = [s for s in live.sessions.values()
+                  if s.teacher_id == t["id"] and s.course_id != course_id]
+        if others and not stop_others:
+            raise HTTPException(409, t_("err.other_lesson_running", t["lang"]).format(
+                name=", ".join(s.course_name for s in others)))
+        for s in others:
+            await live.end_session(s)
+        # students of this course still connected to ANOTHER teacher's lesson: the teacher decides
+        busy_students = [] if live.session_for_course(course_id) else live.busy_students(course_id, t["id"])
+        if busy_students and busy not in ("with", "without"):
+            raise HTTPException(409, t_("err.students_busy", t["lang"]))
+        s = await live.start_session(c, t, busy_students, with_busy=busy != "without")
         return {"session_id": s.id}
 
     return router

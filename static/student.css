@@ -16,6 +16,17 @@ body { min-height: 100vh; min-height: 100dvh; user-select: none; -webkit-user-se
 }
 .top .me { color: var(--text); }
 .top .school { margin-left: auto; text-align: right; font-weight: 500; font-size: .9em; }
+/* header stays one line: items shrink and get an ellipsis instead of wrapping */
+.top > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.top .me { flex: 0 1 auto; }
+@media (max-width: 600px) {
+  .top { font-size: .8rem; gap: .35rem; }
+  .top .school { font-size: .85em; }
+}
+/* narrow phones: no room for the school name next to nickname and course */
+@media (max-width: 480px) {
+  .top .school { display: none; }
+}
 
 .center {
   flex: 1; display: flex; flex-direction: column;
@@ -147,6 +158,8 @@ body { min-height: 100vh; min-height: 100dvh; user-select: none; -webkit-user-se
 .crown { display: block; width: 1.55em; height: 1.2em; margin: auto; }
 /* waiting screens stay compact when the leaderboard is shown below */
 #app.has-board .center { flex: 0 0 auto; margin: 1.5rem 0 .5rem; }
+/* end-of-lesson summary */
+.recap-points { font-size: 4.5rem; font-weight: 800; line-height: 1; color: var(--primary); font-variant-numeric: tabular-nums; }
 /* paused round: frozen timer */
 .timer.paused { color: #b7791f; }
 .paused-tag { background: #fff1d6; color: #8a5a00; font-size: .85rem; padding: .1rem .6rem; border-radius: 999px; }

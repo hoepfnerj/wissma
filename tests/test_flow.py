@@ -1,3 +1,4 @@
+import asyncio
 import time
 
 import pytest
@@ -550,6 +551,11 @@ def test_teacher_toggles_leaderboard(client):
         tw.send_json({"cmd": "reveal"})
         assert recv_until(tw, lambda m: m.get("phase") == "revealed")["show_board"] is True
         assert "board" in recv_until(s1, lambda m: m.get("phase") == "revealed")
+        # ending the lesson: idle state with the lesson summary and the general board
+        tw.send_json({"cmd": "end"})
+        st = recv_until(s1, lambda m: m.get("phase") == "idle")
+        assert st["recap"]["points"] == 0 and st["recap"]["total"] == 1
+        assert st["board"][0]["me"] is True and "dev" not in st["board"][0]
 
 
 def test_board_updates_when_students_join_or_leave(client):
@@ -902,3 +908,158 @@ def test_abuse_limits_per_ip(client):
     limits["new_device"].events.clear()
     ok = [client.post("/api/device").status_code for _ in range(3)]
     assert ok == [200, 200, 429]
+
+
+def _join(client, d, code):
+    return client.post("/api/device/join", json={"id": d["id"], "secret": d["secret"], "code": code})
+
+
+def test_join_limits_per_device_course_cap_and_lock(client):
+    th = make_teacher(client)
+    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    code = course["join_code"]
+
+    # wrong codes: the device is blocked after 10 tries, other devices are not
+    guesser, other = make_device(client), make_device(client)
+    assert all(_join(client, guesser, "XXXX").status_code == 404 for _ in range(10))
+    assert _join(client, guesser, "XXXX").status_code == 429
+    assert _join(client, other, code).status_code == 200
+
+    # teacher locks joining during a lesson: new students are refused, enrolled ones can re-join
+    sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
+    with client.websocket_connect(f"/ws/teacher/{sid}") as tw:
+        tw.send_json({"auth": th["Authorization"][7:]})
+        assert recv_until(tw, lambda m: m.get("type") == "state")["join_locked"] is False
+        tw.send_json({"cmd": "lock"})
+        assert recv_until(tw, lambda m: m.get("join_locked") is True)
+        assert _join(client, make_device(client), code).status_code == 403
+        assert _join(client, other, code).status_code == 200
+        tw.send_json({"cmd": "lock", "lock": False})
+        assert recv_until(tw, lambda m: m.get("join_locked") is False)
+        assert _join(client, make_device(client), code).status_code == 200
+        tw.send_json({"cmd": "end"})
+
+    # course cap (3 devices enrolled so far: other + the one joined after unlocking)
+    client.app.state.ctx.max_course_students = 3
+    assert _join(client, make_device(client), code).status_code == 200
+    assert _join(client, make_device(client), code).status_code == 403
+    assert _join(client, other, code).status_code == 200  # already enrolled: still fine
+
+
+def test_bulk_delete_students(client):
+    th = make_teacher(client)
+    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    devs = [make_device(client, course["join_code"]) for _ in range(3)]
+    url = f"/api/teacher/courses/{course['id']}"
+    assert client.post(f"{url}/devices/delete", json={"ids": "nope"}, headers=th).status_code == 422
+    r = client.post(f"{url}/devices/delete", json={"ids": [devs[0]["id"], devs[1]["id"]]}, headers=th)
+    assert r.status_code == 200 and r.json()["deleted"] == 2
+    left = client.get(url, headers=th).json()["devices"]
+    assert [d["id"] for d in left] == [devs[2]["id"]]
+
+
+def test_one_lesson_per_teacher_and_idle_end(client):
+    import asyncio
+    th = make_teacher(client)
+    a = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    b = client.post("/api/teacher/courses", json={"name": "9b"}, headers=th).json()
+    sa = client.post(f"/api/teacher/courses/{a['id']}/session", headers=th).json()["session_id"]
+    assert client.post(f"/api/teacher/courses/{a['id']}/session", headers=th).json()["session_id"] == sa
+    r = client.post(f"/api/teacher/courses/{b['id']}/session", headers=th)
+    assert r.status_code == 409 and "9a" in r.json()["detail"]
+    r = client.post(f"/api/teacher/courses/{b['id']}/session?stop_others=true", headers=th)
+    assert r.status_code == 200
+    live = client.app.state.live
+    assert [s.course_id for s in live.sessions.values()] == [b["id"]]
+    # automatic end after 2 hours without teacher activity
+    s = next(iter(live.sessions.values()))
+    assert asyncio.run(live.expire_sessions()) == 0
+    s.last_teacher_activity -= 2 * 3600 * 1000 - 60_000  # idle for just under 2 h
+    s.started_at -= 5 * 3600 * 1000                       # a long lesson alone is fine
+    assert asyncio.run(live.expire_sessions()) == 0
+    s.last_teacher_activity -= 120_000
+    assert asyncio.run(live.expire_sessions()) == 1
+    assert not live.sessions
+
+
+def test_device_is_created_only_when_joining_first_course(client):
+    th = make_teacher(client)
+    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    code = course["join_code"]
+    assert len(code) == 5 and code.isalpha() and code.isupper()  # 5 letters, no digits
+    db = client.app.state.db
+    count = lambda: db.one("SELECT COUNT(*) AS n FROM devices")["n"]
+    n0 = count()
+    client.get("/")
+    assert count() == n0                                  # opening the start page creates nobody
+    assert client.post("/api/device/join", json={"code": "ZZZZZ"}).status_code == 404
+    assert count() == n0                                  # wrong code: still nobody
+    r = client.post("/api/device/join", json={"code": code.lower()})
+    assert r.status_code == 200 and count() == n0 + 1
+    dev = r.json()["device"]
+    assert dev["nickname"] and dev["emoji"]
+    # with the returned identity the second join creates no second device
+    r2 = client.post("/api/device/join", json={"id": dev["id"], "secret": dev["secret"], "code": code})
+    assert r2.status_code == 200 and "device" not in r2.json() and count() == n0 + 1
+    assert client.post("/api/device/join", json={"id": dev["id"], "secret": "bad", "code": code}).status_code == 401
+
+
+def test_setup_page_rate_limits(client):
+    limits = client.app.state.limits
+    limits["claim_try"].events.clear(); limits["bad_claim"].events.clear(); limits["bad_claim_all"].events.clear()
+    codes = [client.post("/api/teacher/claim", json={"code": "AAAA-BBBB"}).status_code for _ in range(6)]
+    assert codes[:5] == [404] * 5 and codes[5] == 429   # 5 wrong codes per IP and hour
+    limits["bad_claim"].events.clear(); limits["claim_try"].events.clear()
+    limits["bad_claim_all"].limit = 3
+    limits["bad_claim_all"].events.clear()
+    assert [client.post("/api/teacher/claim", json={"code": "AAAA-BBBB"}).status_code for _ in range(4)] == [404, 404, 404, 429]
+
+
+def test_students_connected_to_another_teachers_lesson(client):
+    ta, tb = make_teacher(client, "Frau A"), make_teacher(client, "Herr B")
+    ca = client.post("/api/teacher/courses", json={"name": "7a"}, headers=ta).json()
+    cb = client.post("/api/teacher/courses", json={"name": "9b"}, headers=tb).json()
+    d, e = make_device(client, ca["join_code"]), make_device(client, ca["join_code"])
+    for dev in (d, e):
+        assert _join(client, dev, cb["join_code"]).status_code == 200  # both are in both courses
+    live = client.app.state.live
+    start = lambda c, h, q="": client.post(f"/api/teacher/courses/{c['id']}/session{q}", headers=h)
+
+    def sees(ws, course):
+        return recv_until(ws, lambda m: m.get("type") == "state" and m.get("course") == course)
+
+    for mode in ("without", "with"):
+        sid_a = start(ca, ta).json()["session_id"]
+        with client.websocket_connect("/ws/student") as s1:  # only d is connected
+            s1.send_json({"auth": {"id": d["id"], "secret": d["secret"]}})
+            sees(s1, "7a")
+            # teacher B is told who sits in which other lesson (no device ids)
+            r = client.get(f"/api/teacher/courses/{cb['id']}/busy-students", headers=tb)
+            assert [(x["nickname"], x["course"], x["teacher"]) for x in r.json()] == [(d["nickname"], "7a", "Frau A")]
+            assert "id" not in r.json()[0]
+            assert start(cb, tb).status_code == 409           # must choose first
+            sid_b = start(cb, tb, f"?busy={mode}").json()["session_id"]
+            sa, sb = live.sessions[sid_a], live.sessions[sid_b]
+            if mode == "without":
+                assert d["id"] not in sb.enrolled and e["id"] in sb.enrolled
+                assert d["id"] in sa.enrolled
+            else:
+                assert d["id"] in sb.enrolled and d["id"] not in sa.enrolled   # moved over
+                sees(s1, "9b")
+            # when the lesson the student is away from / moved from ... the other one ends, d is back
+            ender = sa if mode == "without" else sb
+            tok = ta if mode == "without" else tb
+            sid_end = sid_a if mode == "without" else sid_b
+            with client.websocket_connect(f"/ws/teacher/{sid_end}") as tw:
+                tw.send_json({"auth": tok["Authorization"][7:]})
+                recv_until(tw, lambda m: m.get("type") == "state")
+                tw.send_json({"cmd": "end"})
+                recv_until(tw, lambda m: m.get("type") == "ended")
+            if mode == "without":
+                assert d["id"] in sb.enrolled and not sb.excluded    # joins B now
+                sees(s1, "9b")
+            else:
+                assert d["id"] in sa.enrolled and not sa.excluded    # back in A
+                sees(s1, "7a")
+        for sess in list(live.sessions.values()):
+            asyncio.run(live.end_session(sess))

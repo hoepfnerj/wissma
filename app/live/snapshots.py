@@ -77,17 +77,53 @@ class Snapshots:
             "WHERE e.device_id=? AND c.archived=0 ORDER BY e.joined_at DESC LIMIT 1", dev)
         return row["language"] if row else self.i18n.lang
 
+    RECAP_SHOWN_MS = 20_000  # the iPad shows the lesson summary for 15 s; margin for latency
+
+    def remember_recap(self, s: Session) -> None:
+        """Called when a lesson ends: per device the points of this lesson plus
+        the general leaderboard of the course for the waiting screen."""
+        revealed = self.db.q(
+            "SELECT id FROM rounds WHERE session_id=? AND revealed_at IS NOT NULL", s.id)
+        lesson = {r["device_id"]: r["pts"] for r in self.db.q(
+            "SELECT a.device_id, COUNT(*) AS pts FROM answers a "
+            "JOIN rounds r ON r.id=a.round_id WHERE r.session_id=? AND r.revealed_at IS NOT NULL "
+            "AND json_extract(r.question, '$.correct') = a.option_idx "
+            "GROUP BY a.device_id", s.id)}
+        s.scores_cache = None  # make sure the final standings are used
+        s.board_cache = None
+        rows = self.board(s) if s.show_board else None
+        ended = now_ms()
+        for dev in s.enrolled:
+            self.recaps[dev] = {"session_id": s.id, "ended_at": ended, "rows": rows,
+                                "points": lesson.get(dev, 0), "total": len(revealed)}
+
     def student_state(self, dev: str) -> dict:
         me = self.db.one("SELECT nickname, emoji FROM devices WHERE id=?", dev) or {}
         s = self.session_for_device(dev)
         if s is None:
-            courses = self.db.q(
-                "SELECT c.name, t.name AS teacher FROM enrollments e "
-                "JOIN courses c ON c.id=e.course_id JOIN teachers t ON t.id=c.teacher_id "
-                "WHERE e.device_id=? AND c.archived=0 ORDER BY c.name", dev)
-            return {"type": "state", "phase": "idle", "me": me, "courses": courses,
-                    "lang": self.device_language(dev)}
+            st = self._idle_state(dev, me)
+            recap = self.recaps.get(dev)
+            if recap:
+                if recap["rows"] is not None:
+                    st["board"] = [{k: v for k, v in x.items() if k != "dev"} | {"me": x["dev"] == dev}
+                                   for x in recap["rows"]]
+                if now_ms() - recap["ended_at"] < self.RECAP_SHOWN_MS:
+                    st["recap"] = {"id": recap["session_id"], "points": recap["points"],
+                                   "total": recap["total"]}
+            return st
+        return self._lesson_state(dev, me, s)
 
+    def _courses(self, dev: str) -> list[dict]:
+        return self.db.q(
+            "SELECT c.name, t.name AS teacher FROM enrollments e "
+            "JOIN courses c ON c.id=e.course_id JOIN teachers t ON t.id=c.teacher_id "
+            "WHERE e.device_id=? AND c.archived=0 ORDER BY c.name", dev)
+
+    def _idle_state(self, dev: str, me: dict) -> dict:
+        return {"type": "state", "phase": "idle", "me": me, "courses": self._courses(dev),
+                "lang": self.device_language(dev)}
+
+    def _lesson_state(self, dev: str, me: dict, s: Session) -> dict:
         st = {"type": "state", "phase": s.phase, "me": me, "lang": s.lang,
               "course": s.course_name, "teacher": s.teacher_name, "school": s.school_name,
               "score": self.session_scores(s).get(dev, 0)}
@@ -128,7 +164,7 @@ class Snapshots:
              for d, v in s.enrolled.items()),
             key=lambda x: x["nickname"])
         st = {"type": "state", "session_id": s.id, "course": s.course_name, "course_id": s.course_id, "join_code": s.join_code,
-              "show_board": s.show_board,
+              "show_board": s.show_board, "join_locked": s.join_locked,
               "phase": s.phase, "devices": devices, "online": len(online),
               "enrolled": len(s.enrolled),
               "history": [x.summary() for x in s.rounds]}

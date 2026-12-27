@@ -30,6 +30,8 @@ class Live(Snapshots):
         self.i18n = i18n
         self.sessions: dict[int, Session] = {}
         self.students: dict[str, set[WebSocket]] = {}
+        # device -> what it sees after its lesson ended (in memory only)
+        self.recaps: dict[str, dict] = {}
 
     # ------------------------------------------------------------ pushing
     @staticmethod
@@ -60,10 +62,31 @@ class Live(Snapshots):
             await self.push_device(dev)
 
     # ------------------------------------------------------------ sessions
-    async def start_session(self, course: dict, teacher: dict) -> Session:
+    def busy_students(self, course_id: int, teacher_id: int) -> list[dict]:
+        """Students of this course that are connected right now to a running lesson
+        of ANOTHER teacher (the teacher's own lessons don't count: they get ended
+        first). The device id is for the server only."""
+        out = []
+        rows = self.db.q(
+            "SELECT d.id, d.nickname, d.emoji FROM enrollments e "
+            "JOIN devices d ON d.id=e.device_id WHERE e.course_id=? ORDER BY d.nickname", course_id)
+        for r in rows:
+            other = self.session_for_device(r["id"]) if self.students.get(r["id"]) else None
+            if other and other.course_id != course_id and other.teacher_id != teacher_id:
+                out.append({"id": r["id"], "nickname": r["nickname"], "emoji": r["emoji"],
+                            "course": other.course_name, "teacher": other.teacher_name})
+        return out
+
+    async def start_session(self, course: dict, teacher: dict,
+                            busy: list[dict] | None = None, with_busy: bool = True) -> Session:
+        """`busy` are students of this course connected to another teacher's lesson:
+        with `with_busy` they move over to the new lesson (and return to the old one
+        when it ends), otherwise they stay in the other lesson and sit this one out."""
         existing = self.session_for_course(course["id"])
         if existing:
             return existing
+        busy = busy or []
+        busy_ids = {b["id"] for b in busy}
         sid = self.db.run(
             "INSERT INTO sessions(course_id, teacher_id, started_at) VALUES(?,?,?)",
             course["id"], teacher["id"], now_ms())
@@ -72,9 +95,25 @@ class Live(Snapshots):
             for r in self.db.q(
                 "SELECT d.id, d.nickname, d.emoji FROM enrollments e "
                 "JOIN devices d ON d.id=e.device_id WHERE e.course_id=?", course["id"])}
+        if not with_busy:
+            enrolled = {d: v for d, v in enrolled.items() if d not in busy_ids}
         s = Session(sid, course, teacher, enrolled)
+        moved: dict[int, Session] = {}
+        if with_busy:
+            for d in busy_ids:  # leave the other lesson (they come back when this one ends)
+                old = self.session_for_device(d)
+                if old and d in old.enrolled:
+                    del old.enrolled[d]
+                    old.excluded.add(d)
+                    old.board_cache = old.scores_cache = None
+                    moved[old.id] = old
+        else:
+            s.excluded = busy_ids & set(r["id"] for r in self.db.q(
+                "SELECT device_id AS id FROM enrollments WHERE course_id=?", course["id"]))
         self.sessions[sid] = s
         await self.push_all(s)
+        for old in moved.values():
+            await self.push_all(old)
         return s
 
     async def end_session(self, s: Session):
@@ -84,10 +123,37 @@ class Live(Snapshots):
             s.timer.cancel()
         self.db.run("UPDATE sessions SET ended_at=? WHERE id=?", now_ms(), s.id)
         self.sessions.pop(s.id, None)
+        self.remember_recap(s)
+        await self._return_parked_students(s)
         for ws in list(s.teachers):
             await self._send(ws, {"type": "ended", "session_id": s.id})
         for dev in list(s.enrolled):
             await self.push_device(dev)
+
+    IDLE_LESSON_MS = 2 * 3600 * 1000  # lessons the teacher left alone stop on their own
+
+    async def expire_sessions(self, now: int | None = None) -> int:
+        """End lessons without any teacher activity for IDLE_LESSON_MS; returns how many."""
+        now = now_ms() if now is None else now
+        old = [s for s in self.sessions.values() if now - s.last_teacher_activity > self.IDLE_LESSON_MS]
+        for s in old:
+            await self.end_session(s)
+        return len(old)
+
+    async def _return_parked_students(self, ended: Session):
+        """Students that sat out / were moved away from a running lesson because of
+        `ended` rejoin that lesson now."""
+        for o in list(self.sessions.values()):
+            back = [d for d in o.excluded if d in ended.enrolled]
+            for d in back:
+                o.excluded.discard(d)
+                row = self.db.one("SELECT d.nickname, d.emoji FROM devices d JOIN enrollments e "
+                                  "ON e.device_id=d.id WHERE d.id=? AND e.course_id=?", d, o.course_id)
+                if row:
+                    o.enrolled[d] = row
+            if back:
+                o.board_cache = o.scores_cache = None
+                await self.push_all(o)
 
     # ------------------------------------------------------------ rounds
     async def open_round(self, s: Session, q: dict, duration_ms: int):
@@ -141,6 +207,7 @@ class Live(Snapshots):
     # ------------------------------------------------------------ teacher
     async def teacher_command(self, s: Session, m: dict):
         cmd = m.get("cmd")
+        s.last_teacher_activity = now_ms()
         r = s.round
         if cmd == "start":
             q = make_live_question(m, self.i18n.translator(s.lang))
@@ -202,6 +269,10 @@ class Live(Snapshots):
             show = m.get("show")
             s.show_board = (not s.show_board) if show is None else bool(show)
             await self.push_all(s)
+        elif cmd == "lock":
+            lock = m.get("lock")
+            s.join_locked = (not s.join_locked) if lock is None else bool(lock)
+            await self.push_teachers(s)
         elif cmd == "end":
             await self.end_session(s)
         elif cmd == "reroll":
@@ -231,10 +302,12 @@ class Live(Snapshots):
 
     async def teacher_connected(self, s: Session, ws: WebSocket):
         s.teachers.add(ws)
+        s.last_teacher_activity = now_ms()
         await self._send(ws, self.teacher_state(s))
 
     def teacher_disconnected(self, s: Session, ws: WebSocket):
         s.teachers.discard(ws)
+        s.last_teacher_activity = now_ms()  # the idle time counts from leaving
 
     # ------------------------------------------------------------ students
     async def student_connected(self, dev: str, ws: WebSocket):
@@ -286,6 +359,8 @@ class Live(Snapshots):
     # ------------------------------------------------------------ enrollment
     async def device_enrolled(self, dev: str, course_id: int):
         s = self.session_for_course(course_id)
+        if s:
+            s.excluded.discard(dev)  # joined by code again: no longer sitting this lesson out
         if s and dev not in s.enrolled:
             d = self.db.one("SELECT nickname, emoji FROM devices WHERE id=?", dev)
             s.enrolled[dev] = d
@@ -296,6 +371,8 @@ class Live(Snapshots):
 
     async def device_removed(self, dev: str, course_id: int):
         s = self.session_for_course(course_id)
+        if s:
+            s.excluded.discard(dev)
         if s and dev in s.enrolled:
             del s.enrolled[dev]
             for r in s.rounds:  # answers are deleted in the DB as well

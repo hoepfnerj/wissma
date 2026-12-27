@@ -166,6 +166,7 @@ export interface TeacherState {
   course_id: number;
   join_code: string;
   show_board: boolean;
+  join_locked: boolean;
   phase: Phase;
   devices: TeacherDevice[];
   online: number;

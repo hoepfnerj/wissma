@@ -3,7 +3,7 @@ import {
   $, $$, dayLabel, esc, formatDate, isoDay, nextWorkdays, shortDayLabel, t,
 } from "../common";
 import type { Course, SessionRow, SetSummary } from "../types";
-import { closeModal, openModal } from "./dialogs";
+import { busyStudentsDialog, closeModal, confirmBox, openModal, type BusyStudent } from "./dialogs";
 import { api } from "./state";
 
 /** Breadcrumb navigation, e.g. crumbs(["Übersicht", "#/"], ["English 9a", "#/course/3"], "Vokabeln").
@@ -111,7 +111,22 @@ export async function newSetDialog(courseId: number | null = null): Promise<void
 }
 
 export async function startLesson(courseId: number | string): Promise<void> {
-  const res = await api<{ session_id: number }>(`/api/teacher/courses/${courseId}/session`, { method: "POST" });
+  // One lesson at a time: ask before ending another running one.
+  const courses = await api<Course[]>("/api/teacher/courses");
+  const other = courses.find((c) => c.session_id && String(c.id) !== String(courseId));
+  if (other && !(await confirmBox(t("t.stop_other_html", { name: esc(other.name) }),
+    { ok: t("t.stop_other_ok"), danger: true }))) return;
+  // Students still connected to ANOTHER teacher's lesson: start with or without them.
+  const busy = await api<BusyStudent[]>(`/api/teacher/courses/${courseId}/busy-students`);
+  let choice = "";
+  if (busy.length) {
+    const c = await busyStudentsDialog(busy);
+    if (!c) return;
+    choice = c;
+  }
+  const res = await api<{ session_id: number }>(
+    `/api/teacher/courses/${courseId}/session?stop_others=${other ? "true" : "false"}${choice ? `&busy=${choice}` : ""}`,
+    { method: "POST" });
   location.hash = `#/live/${res.session_id}`;
 }
 

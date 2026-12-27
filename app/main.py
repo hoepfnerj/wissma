@@ -57,9 +57,17 @@ def create_app(db_path: str | None = None, admin_token: str | None = None) -> Fa
                 except Exception:  # never let cleanup take the server down
                     log.exception("Cleanup failed")
                 await asyncio.sleep(24 * 3600)
-        task = asyncio.create_task(daily_purge())
+        async def expire_lessons():
+            while True:
+                await asyncio.sleep(60)
+                try:
+                    await live.expire_sessions()
+                except Exception:
+                    log.exception("Ending expired lessons failed")
+        tasks = [asyncio.create_task(daily_purge()), asyncio.create_task(expire_lessons())]
         yield
-        task.cancel()
+        for task in tasks:
+            task.cancel()
 
     app = FastAPI(title="wissma", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
@@ -67,6 +75,7 @@ def create_app(db_path: str | None = None, admin_token: str | None = None) -> Fa
     app.state.live = live
     app.state.i18n = i18n
     app.state.limits = ctx.limits
+    app.state.ctx = ctx
 
     @app.middleware("http")
     async def no_cache_static(request: Request, call_next):

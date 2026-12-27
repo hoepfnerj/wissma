@@ -14,11 +14,19 @@ export function viewSetup(): void {
     <p class="muted">${t("t.setup_hint")}</p>
     <form class="stack" id="setupForm">
       <div><label>${t("t.setup_code")}</label>
-        <input name="code" class="code" value="${esc(code)}" placeholder="XXXX-XXXX" autocapitalize="characters" autocomplete="off" required></div>
+        <input name="code" class="code" value="${esc(code)}" placeholder="XXXX-XXXX" maxlength="9" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" required></div>
       <div><label>${t("t.device_label")}</label>
         <input name="label" placeholder="${esc(t("t.device_label_placeholder"))}"></div>
       <button class="primary big">${t("t.setup_btn")}</button>
     </form></div>`;
+  // The hyphen after the 4th character is added automatically (and removed again when deleting).
+  const codeInput = $<HTMLInputElement>("#setupForm input[name=code]");
+  const format = () => {
+    const raw = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    codeInput.value = raw.length > 4 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw;
+  };
+  codeInput.addEventListener("input", format);
+  format(); // a code from the link (?setup=XXXXXXXX) is shown formatted too
   $<HTMLFormElement>("#setupForm").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target as HTMLFormElement & Record<"code" | "label", HTMLInputElement>;

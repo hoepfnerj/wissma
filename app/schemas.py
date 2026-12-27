@@ -11,7 +11,11 @@ class DeviceAuth(BaseModel):
     secret: str = Field(max_length=128)
 
 
-class JoinIn(DeviceAuth):
+class JoinIn(BaseModel):
+    """Join a course. Without id/secret the iPad has no identity yet: the server
+    creates it (nickname + icon) only now, when the code turns out to be valid."""
+    id: str | None = Field(default=None, max_length=64)
+    secret: str | None = Field(default=None, max_length=128)
     code: str = Field(max_length=16)
 
 

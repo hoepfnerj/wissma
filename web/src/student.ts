@@ -15,6 +15,10 @@ let pending: PendingAnswer | null = null; // answer not yet confirmed by the ser
 let deadline = 0;   // local clock time when the round ends
 let ticker: ReturnType<typeof setInterval> | undefined;
 let offlineTimer: ReturnType<typeof setTimeout> | undefined;
+const RECAP_MS = 15000;  // how long the end-of-lesson summary stays
+let recapDone = 0;       // id of the lesson whose summary was dismissed / timed out
+let recapTimer: ReturnType<typeof setTimeout> | undefined;
+let recapShown = 0;      // id of the lesson whose timeout is running
 
 function loadDevice(): StudentDevice | null {
   try { return JSON.parse(localStorage.getItem(DEVICE_KEY) as string); } catch { return null; }
@@ -33,33 +37,26 @@ function joinCodeFromUrl(): string | null {
 }
 
 // ------------------------------------------------------------------ setup
-async function ensureDevice(): Promise<void> {
-  while (!device) {
-    try {
-      device = await api<StudentDevice>("/api/device", { method: "POST" });
-      localStorage.setItem(DEVICE_KEY, JSON.stringify(device));
-    } catch {
-      app.innerHTML = `<div class="center"><p>${t("s.no_server")}</p>
-        <p class="muted">${t("s.retry")}</p></div>`;
-      await new Promise((r) => setTimeout(r, 3000));
-    }
-  }
-}
-
+// A device (nickname + icon) is only created by the server when the iPad joins its first
+// course successfully; opening the start page alone creates nothing.
 async function join(code: string, { quiet = false, announce = true }: { quiet?: boolean; announce?: boolean } = {}): Promise<boolean> {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
   try {
-    const res = await api<{ course: string }>("/api/device/join", {
-      method: "POST", body: { id: device!.id, secret: device!.secret, code },
+    const res = await api<{ course: string; device?: StudentDevice }>("/api/device/join", {
+      method: "POST", body: { id: device?.id, secret: device?.secret, code },
     });
+    if (res.device) { // first course: the server just created this iPad's identity
+      device = res.device;
+      localStorage.setItem(DEVICE_KEY, JSON.stringify(device));
+    }
     localStorage.setItem(`wissma.joined.${code}`, "1");
     if (announce) toast(t("s.joined", { name: res.course }), "ok");
+    if (!socket) connect();
     return true;
   } catch (err) {
     const e = err as ApiError;
-    if (e.status === 401) { // device unknown on the server (e.g. after a reset)
+    if (e.status === 401 && device) { // device unknown on the server (e.g. after a reset)
       resetDevice();
-      await ensureDevice();
       return join(code, { quiet, announce });
     }
     if (!quiet || e.status === 404) toast(e.message, "error");
@@ -77,9 +74,9 @@ function connect(): void {
     onMessage: async (msg: StudentMessage) => {
       if (msg.type === "error" && msg.code === "auth") {
         socket!.stop();
-        resetDevice();
-        await ensureDevice();
-        connect();
+        socket = null;
+        resetDevice(); // unknown to the server: back to the start page, a new course join makes a new device
+        renderLanding();
         return;
       }
       if (msg.type === "state") onState(msg);
@@ -121,15 +118,45 @@ function header(): string {
 function render(): void {
   clearInterval(ticker);
   if (!state) return;
+  const recap = state.phase === "idle" && state.recap && state.recap.id !== recapDone ? state.recap : null;
+  if (recap) {
+    if (recapShown !== recap.id) {
+      recapShown = recap.id;
+      clearTimeout(recapTimer);
+      recapTimer = setTimeout(dismissRecap, RECAP_MS);
+    }
+    app.classList.remove("has-board");
+    app.innerHTML = renderRecap(recap.points, recap.total);
+    return;
+  }
   const fn: () => string = ({ idle: renderIdle, lobby: renderLobby, open: renderRound,
     closed: renderRound, revealed: renderRound } as Record<string, () => string>)[state.phase] || renderIdle;
-  const board = state.board?.length ? boardHtml(state.board) : "";
+  // Leaderboard only while waiting (for the lesson / the next question), never during a round.
+  const waiting = state.phase === "idle" || state.phase === "lobby";
+  const board = waiting && state.board?.length ? boardHtml(state.board) : "";
   app.classList.toggle("has-board", !!board);
   app.innerHTML = fn() + board;
   if (state.phase === "open") {
     tick();
     ticker = setInterval(tick, 250);
   }
+}
+
+function renderRecap(points: number, total: number): string {
+  return `${header()}<div class="center recap">
+    <div class="avatar">🏁</div>
+    <h1>${t("s.recap_title")}</h1>
+    <p class="muted">${t("s.recap_points")}</p>
+    <div class="recap-points">${points}</div>
+    <p class="muted">${t("s.recap_of", { total })}</p>
+    <button class="primary" data-act="recap-ok" style="margin-top:1rem">${t("s.recap_ok")}</button>
+  </div>`;
+}
+
+function dismissRecap(): void {
+  clearTimeout(recapTimer);
+  if (state?.recap) recapDone = state.recap.id;
+  render();
 }
 
 function renderIdle(): string {
@@ -266,6 +293,7 @@ app.addEventListener("click", (e) => {
     render();
     return;
   }
+  if (target.closest("[data-act=recap-ok]")) { dismissRecap(); return; }
   if (target.closest("[data-act=join]")) openJoinDialog();
 });
 
@@ -318,12 +346,23 @@ async function start(): Promise<void> {
     renderInstallHint(code);
     return;
   }
-  await ensureDevice();
   // Always (re)join: the server ignores a repeat, and a stale "joined" flag (student deleted by the
   // teacher, course recreated) must not make the link do nothing. Only announce the first time.
   if (code) await join(code, { quiet: true, announce: !localStorage.getItem(`wissma.joined.${code}`) });
   if (location.pathname !== "/" || location.search) history.replaceState(null, "", "/");
-  connect();
+  if (device) { if (!socket) connect(); } else renderLanding();
+}
+
+/** Start page of an iPad that has not joined any course yet: no name, no icon. */
+function renderLanding(): void {
+  state = null;
+  app.classList.remove("has-board");
+  app.innerHTML = `<div class="center">
+    <div class="avatar">👋</div>
+    <h1>wissma</h1>
+    <p class="muted">${t("s.join_hint")}</p>
+    <button class="primary big" data-act="join">${t("s.join_btn")}</button>
+  </div>`;
 }
 
 start();

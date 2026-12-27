@@ -13,8 +13,17 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
-def new_code(length: int) -> str:
-    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
+# Course codes: letters only (easier to type on an iPad), same unambiguous letters.
+LETTER_ALPHABET = "".join(c for c in CODE_ALPHABET if c.isalpha())
+COURSE_CODE_LENGTH = 5
+
+
+def new_code(length: int, alphabet: str = CODE_ALPHABET) -> str:
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def new_course_code() -> str:
+    return new_code(COURSE_CODE_LENGTH, LETTER_ALPHABET)
 
 
 def new_token() -> str:

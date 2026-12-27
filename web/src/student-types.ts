@@ -51,6 +51,7 @@ export interface StudentState {
   school?: string;
   score?: number;
   board?: BoardRow[];
+  recap?: { id: number; points: number; total: number }; // idle, right after a lesson ended
   has_rounds?: boolean;       // lobby
   remaining_ms?: number;      // open
   duration_ms?: number;       // open
