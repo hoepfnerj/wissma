@@ -27,86 +27,15 @@ personenbezogenen Daten.
 | Lehrkraft | Einrichtungs-Link auf den eigenen Geräten öffnen. Kurs anlegen → zeigt den Beitritts-Code, z.B. `KTPHM` | Übersicht → **▶ Stunde starten** |
 | Schüler/in | `<host>/join/KTPHM` in Safari öffnen → Teilen → *Zum Home-Bildschirm* → Symbol öffnen. Bekommt automatisch einen lustigen Nickname | wissma-Symbol öffnen – die Frage erscheint von selbst |
 
-* Ein Gerät kann in mehreren Kursen sein (verschiedene Lehrkräfte/Fächer).
-  Schon installiert? In der App: **+ Kurs beitreten** → Code.
-* Vorbereitete Fragen werden pro Gerät gemischt; Schnellfragen (A–D,
-  Richtig/Falsch) behalten die Reihenfolge, weil die Frage an der Tafel steht.
-* Eine Runde endet, wenn die Zeit abgelaufen ist, alle verbundenen Geräte
-  geantwortet haben oder die Lehrkraft sie beendet. **Nächste Frage ▶**
-  funktioniert auch während einer laufenden Runde (schaltet alle iPads zur
-  nächsten Frage).
-* Standardzeit pro Frage: 1 Minute (einstellbar). **⏸ Pause** hält den
-  Countdown der laufenden Frage auf allen iPads an (Antworten werden weiter
-  angenommen); **▶ Weiter** lässt ihn weiterlaufen. **+30 s** geht auch im
-  Pausenzustand.
-* Der Bildschirm der Lehrkraft hebt die richtige Antwort immer hervor (und
-  zeigt die Erklärung, sobald die Runde vorbei ist). **Auflösen** zeigt die
-  Antwort und, falls vorhanden, die Erklärung auf den Schüler-iPads. Hinweis:
-  Den Lehrkraft-Bildschirm während einer Runde nicht auf den Beamer spiegeln.
-* **Punkte & Rangliste:** ein Punkt pro richtiger Antwort in einer
-  *aufgelösten* Runde, summiert über alle Stunden des Kurses (Schnellfragen
-  zählen, sobald die Lehrkraft den richtigen Buchstaben markiert). Erst wenn
-  die **letzte Frage der Fragensammlung** aufgelöst wird, erscheint die
-  Rangliste unter den Antworten; Platz 1–3 bekommt eine goldene, silberne
-  oder bronzene Krone (bei Gleichstand teilen sich Geräte den Platz).
-  In einer laufenden Stunde kann die Lehrkraft die Rangliste jederzeit mit
-  **🏆 Rangliste einblenden / ausblenden** (obere Leiste) auf allen iPads
-  zeigen oder verbergen; das Auflösen der letzten Frage blendet sie
-  automatisch ein. Geräte-IDs werden nie an andere Schüler geschickt; sichtbar
-  sind nur Nicknames.
-* **Schüler löschen:** Kursseite → „Löschen“ oder in der Live-Ansicht auf den
-  Namens-Chip tippen. Entfernt das iPad aus dem Kurs und löscht seine
-  Antworten und Punkte in diesem Kurs (auch in früheren Berichten). Mit dem
-  Code kann es wieder beitreten und beginnt dann bei 0.
-* Ergebnisse: Bericht pro Stunde, **CSV**-Download (Excel-tauglich, mit `;`
-  getrennt) und **Drucken / PDF** über den Druckdialog des Browsers.
-
-### Kurse, Termine, vergangene Stunden
-* Ein Kurs hat ein Fach (z.B. „Englisch“) und eine Klasse (z.B. „7c“); der
-  Name lautet standardmäßig „Englisch 7c“ und kann geändert werden. Fach und
-  Jahrgangsstufe (führende Zahl der Klasse, „7c“ → 7) werden als [FACH] und
-  [STUFE] in den KI-Prompt eingesetzt; das Thema wird im Dialog „Mit KI generieren“ abgefragt.
-* Fragensammlungen gehören zu einem Kurs und haben ein optionales Datum der
-  Stunde. Sie sind nach Datum sortiert; die heutige Fragensammlung ist hervorgehoben.
-* Beim Starten einer Stunde ist die heutige Fragensammlung des Kurses
-  vorausgewählt (sonst die zuletzt verwendete). Wird eine ältere Sammlung im
-  Unterricht verwendet, bekommt sie das heutige Datum (`WISSMA_TZ`, Standard
-  `Europe/Berlin`).
-* Vergangene Stunden stehen auf der Kursseite (5 pro Seite). Wird ein Kurs
-  gelöscht, werden auch seine vergangenen Stunden gelöscht; beim Löschen kann
-  man wählen, ob die Fragensammlungen mitgelöscht werden oder unter „ohne Kurs“ erhalten bleiben.
-
-### Fragen eingeben
-* **Formular**: Enter springt ins nächste Feld; Enter im letzten Feld legt
-  eine neue Frage an. Die iPad-Diktierfunktion (🎤 auf der Tastatur)
-  funktioniert in allen Feldern.
-* **Text / Einfügen**: ein Block pro Frage, Leerzeile zwischen den Fragen:
-  ```
-  ? Was ist die Einheit der Kraft?
-  + Newton
-  - Joule
-  - Watt
-  > 1 N = 1 kg·m/s²
-  ```
-* **Mit KI generieren** fragt nach Thema, Anzahl und weiteren Wünschen und
-  erstellt einen Prompt für ChatGPT & Co., der genau dieses Format liefert.
-
-### Sprache
-Die Anwendung gibt es auf **Deutsch** (Standard) und **Englisch**.
-* **Je Schule:** Der Admin stellt die Sprache jeder Schule auf `/admin` ein
-  (Auswahl in der Schulliste und beim Anlegen einer Schule). Sie gilt für die
-  Seiten der Lehrkräfte und Schüler dieser Schule, Fehlermeldungen, den
-  CSV-Export (Deutsch: `;` und Dezimalkomma, Englisch: `,` und Dezimalpunkt),
-  den KI-Prompt und die Richtig/Falsch-Schnellfrage. Lehrkräfte und Schüler
-  wechseln beim Öffnen der Seite; eine laufende Stunde folgt sofort. Ein
-  Schüler-iPad nutzt die Sprache der Schule der laufenden Stunde, sonst die
-  des zuletzt beigetretenen Kurses (ohne Kurs: Deutsch).
-* **Verwaltungsseite:** Ihre Sprache wird getrennt mit der Auswahl oben auf
-  der Seite gewählt (im Browser gemerkt) und wirkt sich auf niemand anderen
-  aus.
-
-Nicknames sind in beiden Sprachen englisch; vorhandene Fragensammlungen und
-frühere Ergebnisse werden nicht übersetzt.
+* **Fragen** eingeben: im Formular, als Text zum Einfügen (`? Frage`, `+ richtig`, `- falsch`, `> Erklärung`)
+  oder mit KI generieren.
+* **Ablauf:** Eine Runde endet nach Ablauf der Zeit, wenn alle geantwortet haben oder die Lehrkraft sie beendet.
+  Die Lehrkraft entscheidet, wann aufgelöst wird (richtige Antwort und Erklärung auf den iPads).
+* **Punkte:** ein Punkt pro richtiger Antwort in einer aufgelösten Runde, summiert pro Kurs; die Rangliste erscheint
+  nach der letzten Frage (oder auf Knopfdruck). Sichtbar sind nur Nicknames.
+* **Kurse** haben ein Enddatum und werden danach gelöscht; ein Gerät kann in mehreren Kursen sein.
+* **Ergebnisse:** Bericht pro Stunde, CSV-Download, Drucken / PDF.
+* **Sprache:** Deutsch oder Englisch, vom Admin pro Schule eingestellt.
 
 ## Lokale Entwicklung
 

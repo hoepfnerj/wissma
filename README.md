@@ -26,81 +26,15 @@ store, no personal data.
 | Teacher | Open setup link on own device(s). Create a course → shows join code, e.g. `KTPHM` | Overview → **▶ Start lesson** |
 | Student | Open `<host>/join/KTPHM` in Safari → Share → *Add to Home Screen* → open the icon. Gets a fun nickname automatically | Open the wissma icon – the question appears by itself |
 
-* A device can be in several courses (different teachers/subjects). Already
-  installed? In the app: **+ Join course** → code.
-* Prepared questions are shuffled per device; quick rounds (A–D, True/False)
-  keep the order because the question is on the board.
-* A round ends when the time is up, all connected devices answered, or the
-  teacher ends it. **Next question ▶** also works while a round is running
-  (forces all iPads to the next question).
-* Default time per question: 1 minute (selectable). **⏸ Pause** freezes the
-  countdown of the running question on all iPads (answers are still
-  accepted); **▶ Resume** lets it continue. **+30 s** works while paused too.
-* The teacher screen always highlights the correct answer (and shows the
-  explanation once the round is over). **Reveal** reveals the answer and,
-  if present, the explanation on the student iPads. Note: don't mirror the
-  teacher screen to the projector during a round.
-* **Points & leaderboard:** one point per correct answer in a
-  *revealed* round, summed over all lessons of the course (quick rounds count
-  once the teacher marks the correct letter). Only when the **last question of
-  the set** is revealed, the leaderboard appears below the
-  answers; ranks 1–3 get a gold, silver or bronze crown (ties share a rank).
-  In a running lesson the teacher can show / hide the leaderboard on all
-  iPads at any time with **🏆 Show / Hide leaderboard** (top bar);
-  revealing the last question switches it on automatically.
-  Device IDs are never sent to other students; only nicknames are visible.
-* **Deleting a student:** course page → "Delete", or click the name chip in
-  the live view. Removes the iPad from the course and deletes its answers and
-  points in that course (also from past reports). It can rejoin with the code
-  and then starts from 0.
-* Results: report per lesson, **CSV** download (Excel-ready: `;`-separated in
-  German, `,`-separated in English) and **Print / PDF** via the browser's
-  print dialog.
-
-### Courses, dates, past lessons
-* A course has a subject (e.g. "English") and a class (e.g. "7c"); the name
-  defaults to "English 7c" and can be changed. Subject and grade (leading
-  number of the class, "7c" → 7) are filled into the AI prompt;
-  the topic is asked in the "Generate with AI" dialog.
-* Question sets belong to a course and have an optional lesson date. They are
-  sorted by date; today's set is highlighted.
-* Starting a lesson preselects today's set of that course (else the last used
-  one). Using an older set in class sets its date to today (`WISSMA_TZ`,
-  default `Europe/Berlin`).
-* Past lessons are listed on the course page (5 per page). When a course is deleted, its
-  past lessons are deleted too; the delete dialog lets you choose whether its question sets
-  are deleted as well or kept under "Question sets without a course".
-
-### Question input
-* **Form**: Enter jumps to the next field; Enter on the last field creates a
-  new question. iPad dictation (🎤 on the keyboard) works in all fields.
-* **Text / paste**: one block per question, blank line between questions:
-  ```
-  ? What is the unit of force?
-  + Newton
-  - Joule
-  - Watt
-  > 1 N = 1 kg·m/s²
-  ```
-* **Generate with AI** asks for topic, number of questions and extra
-  wishes and builds a prompt for ChatGPT & co. that returns exactly this format.
-
-### Language
-The application is available in **German** (default) and **English**.
-* **Per school:** the admin sets the language of each school on `/admin`
-  (dropdown in the school list, and when adding a school). It applies to
-  that school's teacher and student pages, error messages, the CSV export
-  (German: `;` and decimal comma, English: `,` and decimal point), the AI
-  prompt and the True/False quick round. Teachers and students switch when
-  they open the page; a running lesson follows at once. A student iPad
-  uses the language of the school of the lesson it is in, otherwise of the
-  course it joined last (German if it has none).
-* **Admin page:** its language is chosen separately with the dropdown at
-  the top of the page (remembered in the browser) and has no effect on
-  anyone else.
-
-Nicknames are English in both languages; existing question sets and past
-results are not translated.
+* **Questions** are entered in a form, as text to paste (`? question`, `+ correct`, `- wrong`, `> explanation`)
+  or generated with AI.
+* **Flow:** a round ends when the time is up, everybody has answered or the teacher ends it. The teacher decides
+  when to reveal the answer and explanation on the iPads.
+* **Points:** one point per correct answer in a revealed round, summed per course; the leaderboard appears after the
+  last question (or on a button). Only nicknames are visible.
+* **Courses** have an end date and are deleted after it; a device can be in several courses.
+* **Results:** report per lesson, CSV download, print / PDF.
+* **Language:** German or English, set per school by the admin.
 
 ## Local development
 
