@@ -65,7 +65,7 @@ personenbezogenen Daten.
 * Ein Kurs hat ein Fach (z.B. „Englisch“) und eine Klasse (z.B. „7c“); der
   Name lautet standardmäßig „Englisch 7c“ und kann geändert werden. Fach und
   Jahrgangsstufe (führende Zahl der Klasse, „7c“ → 7) werden als [FACH] und
-  [STUFE] in den KI-Prompt eingesetzt; das Thema wird im Dialog „Mit KI generieren“ abgefragt.
+  [STUFE] in den KI-Prompt eingesetzt; das Thema wird im Dialog „Prompt für Fragen“ abgefragt.
 * Fragensammlungen gehören zu einem Kurs und haben ein optionales Datum der
   Stunde. Sie sind nach Datum sortiert; die heutige Fragensammlung ist hervorgehoben.
 * Beim Starten einer Stunde ist die heutige Fragensammlung des Kurses
@@ -88,7 +88,7 @@ personenbezogenen Daten.
   - Watt
   > 1 N = 1 kg·m/s²
   ```
-* **✨ Mit KI generieren** fragt nach Thema, Anzahl und weiteren Wünschen und
+* **Prompt für Fragen** fragt nach Thema, Anzahl und weiteren Wünschen und
   erstellt einen Prompt für ChatGPT & Co., der genau dieses Format liefert.
 
 ### Sprache
@@ -153,7 +153,16 @@ WISSMA_TZ=Europe/Berlin
 WISSMA_ADMIN_TOKEN=          # festes Admin-Token statt des generierten
 WISSMA_PORT=8000             # auf einem Server hinter Caddy: 127.0.0.1:8000
 WISSMA_DOMAIN=wissma.example.de
+WISSMA_MISTRAL_API_KEY=     # optional, siehe „KI-Fragengenerierung“
 ```
+
+**KI-Fragengenerierung (optional).** Mit einem [Mistral](https://console.mistral.ai)-API-Key
+(der kostenlose Tarif reicht für ein paar Quizze am Tag) in `WISSMA_MISTRAL_API_KEY` bekommt der
+Dialog „Prompt für Fragen“ im Fragen-Editor einen Button „Jetzt generieren“: Der Server holt bei
+Mistral (Modell `WISSMA_MISTRAL_MODEL`, Standard `mistral-small-latest`) Fragenentwürfe und hängt sie
+an die Sammlung an; die Lehrkraft prüft sie. Gesendet werden nur Thema, Fach, Klassenstufe und die
+Zusatzwünsche, nie Schülerdaten. Limits: 20 Anfragen pro Lehrkraft und 200 insgesamt pro Stunde.
+Ohne Key erstellt der Dialog nur einen Prompt zum Kopieren in einen Chatbot.
 
 Zeigt eine öffentliche Domain auf den Server (Ports 80/443 offen), startet
 `docker compose --profile https up -d --build` den mitgelieferten Caddy mit

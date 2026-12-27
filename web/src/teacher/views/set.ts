@@ -224,7 +224,18 @@ export async function viewSet(id: string | number): Promise<void> {
   };
 
   // Subject and grade come from the set's course; topic, count and extras are asked.
-  $("[data-act=prompt]", view).onclick = () => aiDialog(courses.find((c: Course) => c.id === courseId), () => { if (mode !== "text") setMode("text", false); });
+  $("[data-act=prompt]", view).onclick = () => aiDialog(
+    courses.find((c: Course) => c.id === courseId), courseId,
+    () => { if (mode !== "text") setMode("text", false); },
+    (generated) => {
+      // Drafts from the server's AI: append to the set (replacing the empty placeholder question).
+      if (questions.length === 1 && !questions[0].text.trim() && !questions[0].options.some((o) => o.trim())) questions = [];
+      questions.push(...generated.map(fromApi));
+      changed();
+      setMode("form", false);
+      editor.querySelector<HTMLElement>(`.qcard[data-i="${questions.length - generated.length}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    },
+  );
   $("[data-act=copy]", view).onclick = async () => {
     await save();
     if (dirty) { toast(t("t.save_failed"), "error"); return; } // the copy would miss the latest edits

@@ -53,6 +53,9 @@ class AppContext:
             # distributed attacker cannot lock the real admin (on a clean address) out.
             "bad_admin": SlidingLimiter(5, 3600),       # wrong tokens per IP per hour
             "bad_admin_all": SlidingLimiter(30, 3600),  # wrong tokens overall per hour
+            # AI question generation (the Mistral free tier has its own quota): per teacher and overall
+            "ai_teacher": SlidingLimiter(20, 3600),
+            "ai_all": SlidingLimiter(200, 3600),
         }
 
     def t(self, key: str, lang: str | None = None) -> str:

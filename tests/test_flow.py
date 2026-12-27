@@ -1316,3 +1316,66 @@ async def run_course_ends(client, today):
     from app.course_end import run_due_course_ends
     app = client.app
     return await run_due_course_ends(app.state.db, app.state.live, today)
+
+
+# ---------------------------------------------------------------- AI question generation
+AI_REPLY = ('{"questions": [{"text": "Einheit der Kraft?", "correct": "Newton", '
+            '"wrong": ["Joule", "Watt", "Newton", "Joule"], "explanation": "1 N = 1 kg*m/s2"},'
+            '{"text": "", "correct": "x", "wrong": ["y"]}, {"text": "Nur eine Antwort", "correct": "a", "wrong": []}]}')
+
+
+def test_ai_questions_off_without_key(client, monkeypatch):
+    monkeypatch.delenv("WISSMA_MISTRAL_API_KEY", raising=False)
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    h = make_teacher(client)
+    assert client.get("/api/teacher/me", headers=h).json()["ai"] is False
+    assert client.post("/api/teacher/ai/questions", json={"topic": "Kraft"}, headers=h).status_code == 404
+
+
+def test_ai_questions_generate_clean_and_limit(client, monkeypatch):
+    from app import ai
+    monkeypatch.setenv("WISSMA_MISTRAL_API_KEY", "test-key")
+    seen = {}
+
+    def fake_call(messages):
+        seen["messages"] = messages
+        return AI_REPLY
+    monkeypatch.setattr(ai, "_call", fake_call)
+    h = make_teacher(client)
+    assert client.get("/api/teacher/me", headers=h).json()["ai"] is True
+    course = client.post("/api/teacher/courses", json={"subject": "Physik", "class_name": "7c", **END},
+                         headers=h).json()
+    r = client.post("/api/teacher/ai/questions", json={"topic": "Kraft", "count": 3, "course_id": course["id"]},
+                    headers=h)
+    assert r.status_code == 200, r.text
+    qs = r.json()["questions"]
+    # invalid entries dropped; the correct answer is first, duplicates removed
+    assert qs == [{"text": "Einheit der Kraft?", "options": ["Newton", "Joule", "Watt"], "correct": 0,
+                   "explanation": "1 N = 1 kg*m/s2"}]
+    prompt = seen["messages"][1]["content"]
+    assert "Physik" in prompt and "Klassenstufe 7" in prompt and "Kraft" in prompt
+    # only course data and the request are sent, never the teacher's name
+    assert "Frau Test" not in str(seen["messages"])
+    # someone else's course is refused
+    other = make_teacher(client, "Herr Anders")
+    assert client.post("/api/teacher/ai/questions", json={"topic": "x", "course_id": course["id"]},
+                       headers=other).status_code == 404
+    # per-teacher hourly limit
+    for _ in range(25):
+        r = client.post("/api/teacher/ai/questions", json={"topic": "Kraft"}, headers=h)
+        if r.status_code == 429:
+            break
+    assert r.status_code == 429
+
+
+def test_ai_provider_errors_are_reported(client, monkeypatch):
+    from app import ai
+    monkeypatch.setenv("WISSMA_MISTRAL_API_KEY", "test-key")
+    h = make_teacher(client)
+    monkeypatch.setattr(ai, "_call", lambda m: "not json")
+    assert client.post("/api/teacher/ai/questions", json={"topic": "x"}, headers=h).status_code == 502
+
+    def busy(m):
+        raise ai.AIError(429, "err.ai_busy")
+    monkeypatch.setattr(ai, "_call", busy)
+    assert client.post("/api/teacher/ai/questions", json={"topic": "x"}, headers=h).status_code == 429

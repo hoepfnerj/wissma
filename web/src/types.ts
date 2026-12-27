@@ -7,6 +7,7 @@ export interface Teacher {
   school: string;
   lang: string; // language of the school
   default_course_end: string | null; // YYYY-MM-DD: suggested end date for a new course (school default)
+  ai: boolean; // the server can generate questions (Mistral key configured)
 }
 
 /** Final leaderboard of a course that has ended. */

@@ -1,11 +1,13 @@
 """Teacher API: question sets (CRUD, copy)."""
 
 import json
+import re
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from .. import ai
 from ..context import AppContext
-from ..schemas import CopyIn, SetIn, clean_questions
+from ..schemas import CopyIn, GenerateIn, SetIn, clean_questions
 from ..util import now_ms
 
 
@@ -84,6 +86,27 @@ def build(ctx: AppContext) -> APIRouter:
                         json.dumps(s["questions"], ensure_ascii=False), now_ms(), target,
                         body.lesson_date if body else None)
         return {"id": new_id}
+
+    @router.post("/api/teacher/ai/questions")
+    async def generate_questions(body: GenerateIn, t=Depends(ctx.teacher_auth)):
+        """Draft questions with the AI (Mistral). Nothing is saved: the editor
+        appends them and the teacher reviews them."""
+        if not ai.enabled():
+            raise HTTPException(404, t_("err.ai_off", t["lang"]))
+        key = str(t["id"])
+        if ctx.limits["ai_teacher"].blocked(key) or ctx.limits["ai_all"].blocked("*"):
+            raise HTTPException(429, t_("err.ai_busy", t["lang"]), headers={"Retry-After": "60"})
+        course = ctx.own_course(t, body.course_id) if body.course_id else None
+        klass = (course["class_name"] if course else "").strip()
+        grade = re.match(r"\d+", klass).group() if re.match(r"\d+", klass) else klass  # "7c" -> "7"
+        ctx.limits["ai_teacher"].add(key)
+        ctx.limits["ai_all"].add("*")
+        try:
+            questions = await ai.generate(t["lang"], (course["subject"] if course else "").strip(), grade,
+                                          body.topic.strip(), body.count, body.extra.strip())
+        except ai.AIError as e:
+            raise HTTPException(e.status, t_(e.key, t["lang"])) from None
+        return {"questions": questions}
 
     @router.delete("/api/teacher/sets/{set_id}")
     async def delete_set(set_id: int, t=Depends(ctx.teacher_auth)):

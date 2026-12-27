@@ -96,3 +96,10 @@ def clean_questions(raw: list) -> list[dict]:
 class CopyIn(BaseModel):
     course_id: int | None = None
     lesson_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class GenerateIn(BaseModel):
+    topic: str = Field(min_length=1, max_length=200)
+    count: int = Field(default=5, ge=1, le=30)
+    extra: str = Field(default="", max_length=1000)
+    course_id: int | None = None  # subject and grade come from the course

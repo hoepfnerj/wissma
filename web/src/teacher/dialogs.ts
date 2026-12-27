@@ -3,7 +3,8 @@ import {
   $, $$, COPY_ICON, esc, t, toast,
 } from "../common";
 import { aiPrompt } from "../qformat";
-import { app, modal } from "./state";
+import type { ApiQuestion } from "../types";
+import { api, app, modal } from "./state";
 
 export function openModal(html: string): HTMLElement {
   modal.innerHTML = `<div class="card stack">${html}</div>`;
@@ -182,7 +183,13 @@ document.addEventListener("click", (e) => {
 
 /** "Generate with AI": asks topic, number of questions and extra wishes,
  *  then shows the finished prompt to copy into ChatGPT & co. */
-export function aiDialog(course: { subject?: string; class_name?: string } | null | undefined, onCreated: () => void): void {
+/** `onGenerated` receives questions the server drafted with the AI (only offered if the server has it set up). */
+export function aiDialog(
+  course: { subject?: string; class_name?: string } | null | undefined,
+  courseId: number | null,
+  onCreated: () => void,
+  onGenerated: (questions: ApiQuestion[]) => void,
+): void {
   const label = [course?.subject, course?.class_name].map((x) => x?.trim()).filter(Boolean).join(" ");
   const box = openModal(`<h2>${t("t.ai_title")}</h2>
     ${label ? `<p class="muted" style="margin:0"><strong>${esc(label)}</strong></p>` : ""}
@@ -193,14 +200,38 @@ export function aiDialog(course: { subject?: string; class_name?: string } | nul
         <input name="count" type="number" min="1" max="30" value="5" style="width:6rem"></div>
       <div><label>${t("t.ai_extra")} <span class="muted small">${t("t.optional")}</span></label>
         <textarea name="extra" rows="3" maxlength="1000" placeholder="${esc(t("t.ai_extra_placeholder"))}"></textarea></div>
+      <p class="err small hidden" data-err></p>
       <div class="row end"><button type="button" data-x>${t("cancel")}</button>
-        <button class="primary">${t("t.ai_create")}</button></div></form>`);
+        <button type="button" ${app.me?.ai ? "" : "hidden"} data-gen class="primary">${t("t.ai_generate")}</button>
+        <button class="${app.me?.ai ? "" : "primary"}">${t("t.ai_create")}</button></div></form>`);
   const f = $<HTMLFormElement>("form", box) as HTMLFormElement & Record<"topic" | "count" | "extra", HTMLInputElement>;
   f.topic.focus();
   $("[data-x]", box).onclick = closeModal;
+  const readCount = () => Math.min(30, Math.max(1, Math.round(Number(f.count.value)) || 5));
+  $("[data-gen]", box).onclick = async (ev) => {
+    if (!f.reportValidity()) return;
+    const btn = ev.currentTarget as HTMLButtonElement;
+    const err = $("[data-err]", box);
+    err.classList.add("hidden");
+    btn.disabled = true;
+    btn.textContent = t("t.ai_generating");
+    try {
+      const res: { questions: ApiQuestion[] } = await api("/api/teacher/ai/questions", {
+        method: "POST", body: { topic: f.topic.value, count: readCount(), extra: f.extra.value, course_id: courseId },
+      });
+      closeModal();
+      onGenerated(res.questions);
+      toast(t("t.ai_generated", { n: res.questions.length }), "ok");
+    } catch (e) {
+      err.textContent = e instanceof Error ? e.message : String(e);
+      err.classList.remove("hidden");
+      btn.disabled = false;
+      btn.textContent = t("t.ai_generate");
+    }
+  };
   f.onsubmit = (e) => {
     e.preventDefault();
-    const count = Math.min(30, Math.max(1, Math.round(Number(f.count.value)) || 5));
+    const count = readCount();
     onCreated(); // the result is pasted into the text format next
     const prompt = aiPrompt(course, { topic: f.topic.value, count, extra: f.extra.value });
     const res = openModal(`<h2>${t("t.ai_result_title")}</h2>

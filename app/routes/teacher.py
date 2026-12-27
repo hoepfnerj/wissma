@@ -6,6 +6,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from .. import ai
 from ..context import AppContext
 from ..schemas import ClaimIn, CourseIn
 from ..course_end import next_occurrence, wipe_course
@@ -46,7 +47,8 @@ def build(ctx: AppContext) -> APIRouter:
     async def me(t=Depends(ctx.teacher_auth)):
         db.run("UPDATE teacher_tokens SET last_used=? WHERE id=?", now_ms(), t["token_id"])
         return {"id": t["id"], "name": t["name"], "school": t["school"], "lang": t["lang"],
-                "default_course_end": next_occurrence(t["year_end"], date.today())}
+                "default_course_end": next_occurrence(t["year_end"], date.today()),
+                "ai": ai.enabled()}
 
     @router.post("/api/teacher/setup-code")
     async def teacher_setup_code(t=Depends(ctx.teacher_auth)):
