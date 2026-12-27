@@ -34,6 +34,14 @@ def load_admin_token(data_dir: pathlib.Path) -> str:
     return token
 
 
+def check_metrics_token() -> None:
+    """The /metrics endpoint is only enabled with a token; a short one is refused at startup."""
+    token = os.environ.get("WISSMA_METRICS_TOKEN")
+    if token and len(token) < MIN_ADMIN_TOKEN_LENGTH:
+        raise SystemExit(f"WISSMA_METRICS_TOKEN is too short ({len(token)} characters, need at least "
+                         f"{MIN_ADMIN_TOKEN_LENGTH}). Leave it unset to disable /metrics.")
+
+
 # Past lessons (with their rounds and answers) are deleted after this many days.
 RETENTION_DAYS = int(os.environ.get("WISSMA_RETENTION_DAYS", "365"))
 # Student iPads that have not connected for this many days are deleted.

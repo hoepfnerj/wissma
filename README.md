@@ -146,6 +146,7 @@ WISSMA_ADMIN_TOKEN=          # fixed admin token instead of the generated one
 WISSMA_PORT=8000             # on a server behind Caddy: 127.0.0.1:8000
 WISSMA_DOMAIN=wissma.example.de
 WISSMA_MISTRAL_API_KEY=     # optional, see "AI question generation"
+WISSMA_METRICS_TOKEN=       # optional, enables /metrics for Prometheus (see "Monitoring")
 ```
 
 **AI question generation (optional).** With a [Mistral](https://console.mistral.ai) API key
@@ -208,6 +209,34 @@ such an iPad simply registers again with a new nickname. On the admin page, the
 **Students** tab lists all student iPads with creation date, last activity and points
 (all courses together); selected students can be deleted there at once (also while
 connected: they are removed from the running lesson and reset).
+
+## Monitoring
+
+The **Status** tab on `/admin` shows uptime, memory, CPU/load, database size, numbers of
+teachers, students and courses, running lessons, connected students and the last activity.
+
+For Prometheus the app exports the same numbers (plus request counts and durations per
+route, WebSocket connections, AI requests, clean-up counts) at `GET /metrics`. The endpoint
+**does not exist until you set a token**: `WISSMA_METRICS_TOKEN` (at least 16 characters, not
+the admin token). It accepts the token as `Authorization: Bearer <token>` or as the password of
+HTTP Basic auth (any user name). Wrong tokens are limited to 20 per address and hour. The output
+contains no names, nicknames or ids.
+
+```yaml
+# prometheus.yml
+scrape_configs:
+  - job_name: wissma
+    scheme: https
+    metrics_path: /metrics
+    authorization: { credentials: "<WISSMA_METRICS_TOKEN>" }   # or basic_auth: { username: prometheus, password: ... }
+    static_configs: [{ targets: ["wissma.example.de"] }]
+```
+
+Useful alerts: `up{job="wissma"} == 0` (server down), `wissma_process_resident_memory_bytes > 1.5e9`
+(memory on a 2 GB server), `rate(wissma_http_requests_total{status="5xx"}[5m]) > 0` (errors),
+`wissma_process_open_fds > 800` (many connections). Host metrics (disk, total RAM/CPU) come from
+the `node_exporter`, not from wissma. To keep `/metrics` off the internet entirely, restrict the path
+to your monitoring host in Caddy and keep the token as a second layer.
 
 **Course end.** A teacher gives every course an end date when creating it
 (changeable later). On the day after it, the course is deleted with its lessons

@@ -88,6 +88,7 @@ def build(ctx: AppContext) -> APIRouter:
             await reject(ws, "auth")
             return
         dev_id = dev["id"]
+        ctx.metrics.websockets["student"] += 1
         await live.student_connected(dev_id, ws)
 
         async def handle(m):
@@ -114,6 +115,7 @@ def build(ctx: AppContext) -> APIRouter:
         if not s or s.teacher_id != t["id"]:
             await reject(ws, "ended")
             return
+        ctx.metrics.websockets["teacher"] += 1
         await live.teacher_connected(s, ws)
 
         async def handle(m):

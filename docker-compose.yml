@@ -30,6 +30,8 @@ services:
       # Optional: AI question generation with Mistral (API key with credits from console.mistral.ai)
       WISSMA_MISTRAL_API_KEY: ${WISSMA_MISTRAL_API_KEY:-}
       WISSMA_MISTRAL_MODEL: ${WISSMA_MISTRAL_MODEL:-mistral-small-latest}
+      # Optional: enables /metrics for Prometheus (at least 16 characters; the endpoint is off without it)
+      WISSMA_METRICS_TOKEN: ${WISSMA_METRICS_TOKEN:-}
     volumes:
       - wissma-data:/app/data
     ports:

@@ -5,6 +5,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from .. import metrics
 from ..context import AppContext
 from ..i18n import LANGUAGES
 from ..maintenance import DEVICE_RETENTION_DAYS, delete_devices
@@ -171,6 +172,12 @@ def build(ctx: AppContext) -> APIRouter:
             db.run("DELETE FROM setup_codes WHERE teacher_id=?", teacher_id)
             db.run("DELETE FROM teachers WHERE id=?", teacher_id)
         return {"ok": True}
+
+    # ------------------------------------------------------------ status
+    @router.get("/api/admin/metrics", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_metrics():
+        """Uptime, counts, live load and recent activity (the numbers behind /metrics)."""
+        return metrics.snapshot(ctx)
 
     # ------------------------------------------------------------ students
     @router.get("/api/admin/students", dependencies=[Depends(ctx.admin_auth)])

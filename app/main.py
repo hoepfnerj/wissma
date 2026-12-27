@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import pathlib
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -14,8 +15,9 @@ from .course_end import run_due_course_ends
 from .db import DB
 from .i18n import I18n
 from .live import Live
-from .maintenance import load_admin_token, purge_inactive_devices, purge_old_sessions
+from .maintenance import check_metrics_token, load_admin_token, purge_inactive_devices, purge_old_sessions
 from .routes import admin, device, pages, reports, sets, teacher, websockets
+from .routes import metrics as metrics_routes
 from .util import now_ms
 
 __all__ = ["create_app", "purge_old_sessions", "purge_inactive_devices"]
@@ -37,6 +39,7 @@ def _setup_logging() -> None:
 def create_app(db_path: str | None = None, admin_token: str | None = None) -> FastAPI:
     _setup_logging()
     db_path = db_path or os.environ.get("WISSMA_DB") or str(BASE / "data" / "wissma.db")
+    check_metrics_token()
     db = DB(db_path)
     if admin_token is None:
         admin_token = load_admin_token(pathlib.Path(db_path).resolve().parent)
@@ -52,9 +55,9 @@ def create_app(db_path: str | None = None, admin_token: str | None = None) -> Fa
         async def daily_purge():
             while True:
                 try:
-                    purge_old_sessions(db)
+                    ctx.metrics.purged["lessons"] += purge_old_sessions(db)
                     in_lessons = {d for s in live.sessions.values() for d in s.enrolled}
-                    purge_inactive_devices(db, keep=in_lessons)
+                    ctx.metrics.purged["devices"] += purge_inactive_devices(db, keep=in_lessons)
                 except Exception:  # never let cleanup take the server down
                     log.exception("Cleanup failed")
                 await asyncio.sleep(24 * 3600)
@@ -90,7 +93,20 @@ def create_app(db_path: str | None = None, admin_token: str | None = None) -> Fa
             resp.headers["Cache-Control"] = "no-cache"
         return resp
 
-    for module in (pages, device, teacher, sets, reports, admin, websockets):
+    @app.middleware("http")
+    async def count_requests(request: Request, call_next):
+        start, status = time.perf_counter(), 500
+        try:
+            resp = await call_next(request)
+            status = resp.status_code
+            return resp
+        finally:
+            # the route template (bounded set), never the real path with ids
+            handler = getattr(request.scope.get("route"), "path", None) or (
+                "/static" if request.url.path.startswith("/static/") else "other")
+            ctx.metrics.observe_request(handler, status, time.perf_counter() - start)
+
+    for module in (pages, device, teacher, sets, reports, admin, websockets, metrics_routes):
         app.include_router(module.build(ctx))
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

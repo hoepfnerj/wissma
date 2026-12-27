@@ -1,5 +1,5 @@
 import { $, $$, ApiError, COPY_ICON, LANG, LANGUAGE_NAMES, api, applyLang, esc, formatDate, restoreLang, t, toast } from "./common";
-import type { AdminSchool, AdminStudent, AdminTeacher, SetupCode } from "./types";
+import type { AdminSchool, AdminStatus, AdminStudent, AdminTeacher, SetupCode } from "./types";
 
 // The language of this page is chosen on the page itself (and remembered in
 // the browser); it has nothing to do with the languages of the schools.
@@ -134,7 +134,7 @@ async function load(): Promise<void> {
     renderSchools(schools);
     teachers = rows;
     renderTeachers();
-    showTab(sessionStorage.getItem("wissma.admin.tab") === "students" ? "students" : "main");
+    showTab(sessionStorage.getItem("wissma.admin.tab") || "main");
   } catch (err) {
     const e = err as ApiError;
     if (e.status === 401) {
@@ -278,12 +278,78 @@ async function loadStudents(): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------- status tab
+const STATUS_REFRESH_MS = 10_000;
+let statusTimer: ReturnType<typeof setInterval> | undefined;
+
+function duration(seconds: number): string {
+  return t("a.duration", { d: Math.floor(seconds / 86400), h: Math.floor(seconds % 86400 / 3600), m: Math.floor(seconds % 3600 / 60) });
+}
+const bytes = (n: number | null): string => (n === null ? "–" : n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
+const when = (ms: number | null): string => (ms ? formatDate(ms) : "–");
+
+function renderStatus(s: AdminStatus): void {
+  const groups: [string, [string, string | number][]][] = [
+    [t("a.m_server"), [
+      [t("a.m_uptime"), duration(s.uptime_seconds)],
+      [t("a.m_started"), formatDate(s.started_at * 1000)],
+      [t("a.m_version"), s.version],
+      [t("a.m_memory"), bytes(s.server.memory_bytes)],
+      [t("a.m_cpu"), `${s.server.cpu_seconds} s`],
+      [t("a.m_load"), s.server.load ? s.server.load.map((x) => x.toFixed(2)).join(" / ") : "–"],
+      [t("a.m_db"), bytes(s.server.db_bytes)],
+      [t("a.m_threads"), s.server.threads],
+    ]],
+    [t("a.m_users"), [
+      [t("a.m_teachers"), s.counts.teachers], [t("a.m_schools"), s.counts.schools],
+      [t("a.m_students"), s.counts.students], [t("a.m_courses"), s.counts.courses],
+    ]],
+    [t("a.m_live"), [
+      [t("a.m_lessons_running"), s.live.lessons_running], [t("a.m_students_connected"), s.live.students_connected],
+      [t("a.m_rounds_open"), s.live.rounds_open],
+    ]],
+    [t("a.m_activity"), [
+      [t("a.m_last_teacher"), when(s.activity.last_teacher)], [t("a.m_last_student"), when(s.activity.last_student)],
+      [t("a.m_last_lesson"), when(s.activity.last_lesson)],
+      [t("a.m_teachers_active"), `${s.activity.teachers_24h} / ${s.activity.teachers_7d}`],
+      [t("a.m_students_active"), `${s.activity.students_24h} / ${s.activity.students_7d}`],
+    ]],
+    [t("a.m_stored"), [
+      [t("a.m_sets"), s.counts.question_sets], [t("a.m_lessons"), s.counts.lessons],
+      [t("a.m_rounds"), s.counts.rounds], [t("a.m_answers"), s.counts.answers],
+    ]],
+    [t("a.m_services"), [
+      [t("a.m_ai"), s.ai.enabled ? t("a.m_ai_value", { ok: s.ai.ok, error: s.ai.error + s.ai.rate_limited }) : t("a.m_ai_off")],
+      [t("a.m_prometheus"), s.prometheus ? t("a.m_on") : t("a.m_off")],
+    ]],
+  ];
+  $("#statusGrid").innerHTML = groups.map(([title, rows]) => `<div class="card stack" style="box-shadow:none;border:1px solid var(--line)">
+      <h3 style="margin:0">${esc(title)}</h3>
+      <table>${rows.map(([label, value]) => `<tr><td class="muted">${esc(label)}</td><td style="text-align:right">${esc(String(value))}</td></tr>`).join("")}</table></div>`).join("");
+  $("#statusUpdated").textContent = t("a.status_updated", { time: new Date().toLocaleTimeString(), s: STATUS_REFRESH_MS / 1000 });
+}
+
+async function loadStatus(): Promise<void> {
+  try {
+    renderStatus(await call<AdminStatus>("/api/admin/metrics"));
+  } catch (err) {
+    toast((err as Error).message, "error");
+  }
+}
+
+const TABS: Record<string, string> = { main: "#tabMain", students: "#tabStudents", status: "#tabStatus" };
+
 function showTab(tab: string): void {
+  if (!(tab in TABS)) tab = "main";
   $$("#adminTabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  $("#tabMain").classList.toggle("hidden", tab !== "main");
-  $("#tabStudents").classList.toggle("hidden", tab !== "students");
+  for (const [name, sel] of Object.entries(TABS)) $(sel).classList.toggle("hidden", name !== tab);
   sessionStorage.setItem("wissma.admin.tab", tab);
+  clearInterval(statusTimer);
   if (tab === "students") loadStudents();
+  if (tab === "status") {
+    loadStatus();
+    statusTimer = setInterval(loadStatus, STATUS_REFRESH_MS); // only while the tab is open
+  }
 }
 $("#adminTabs").onclick = (e) => {
   const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]")?.dataset.tab;

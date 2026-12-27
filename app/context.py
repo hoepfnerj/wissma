@@ -6,9 +6,11 @@ import secrets
 
 from fastapi import Header, HTTPException, Request
 
+from . import ai
 from .db import DB
 from .i18n import LANGUAGES, I18n
 from .live import Live
+from .metrics import Metrics
 from .schemas import DeviceAuth
 from .util import DistinctLimiter, SlidingLimiter, hash_secret, new_code, now_ms, static_version
 
@@ -25,6 +27,7 @@ class AppContext:
         self.version = static_version(STATIC)  # one per server start = per release
         live.version = self.version
         self.admin_token = admin_token
+        self.metrics = Metrics()
         # Abuse limits per client IP, generous on purpose: a whole school may sit
         # behind ONE address (30 iPads register within a minute). They stop
         # scripts, not classes.
@@ -53,10 +56,15 @@ class AppContext:
             # distributed attacker cannot lock the real admin (on a clean address) out.
             "bad_admin": SlidingLimiter(5, 3600),       # wrong tokens per IP per hour
             "bad_admin_all": SlidingLimiter(30, 3600),  # wrong tokens overall per hour
+            "bad_metrics": SlidingLimiter(20, 3600),    # wrong /metrics tokens per IP per hour
             # AI question generation (protects the Mistral credits and its rate limit): per teacher and overall
             "ai_teacher": SlidingLimiter(20, 3600),
             "ai_all": SlidingLimiter(200, 3600),
         }
+
+    @staticmethod
+    def ai_enabled() -> bool:
+        return ai.enabled()
 
     def t(self, key: str, lang: str | None = None) -> str:
         """Text in `lang`; without: the installation's default language."""

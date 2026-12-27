@@ -31,6 +31,7 @@
     <div class="tabs" id="adminTabs" style="align-self:flex-start">
       <button data-tab="main" class="active" data-i18n="a.tab_main"></button>
       <button data-tab="students" data-i18n="a.tab_students"></button>
+      <button data-tab="status" data-i18n="a.tab_status"></button>
     </div>
     <div id="tabMain" class="stack">
     <section class="card stack">
@@ -57,6 +58,13 @@
       <p class="muted small" data-i18n="a.limits_hint" style="margin:0"></p>
       <div><button id="resetLimits" data-i18n="a.limits_reset"></button></div>
     </section>
+    </div>
+    <div id="tabStatus" class="stack hidden">
+      <section class="card stack">
+        <h2 style="margin:0" data-i18n="a.status"></h2>
+        <p class="muted small" id="statusUpdated" style="margin:0"></p>
+        <div id="statusGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:1rem"></div>
+      </section>
     </div>
     <div id="tabStudents" class="stack hidden">
       <section class="card stack">

@@ -95,6 +95,7 @@ def build(ctx: AppContext) -> APIRouter:
             raise HTTPException(404, t_("err.ai_off", t["lang"]))
         key = str(t["id"])
         if ctx.limits["ai_teacher"].blocked(key) or ctx.limits["ai_all"].blocked("*"):
+            ctx.metrics.ai["rate_limited"] += 1
             raise HTTPException(429, t_("err.ai_busy", t["lang"]), headers={"Retry-After": "60"})
         course = ctx.own_course(t, body.course_id) if body.course_id else None
         klass = (course["class_name"] if course else "").strip()
@@ -105,7 +106,9 @@ def build(ctx: AppContext) -> APIRouter:
             questions = await ai.generate(t["lang"], (course["subject"] if course else "").strip(), grade,
                                           body.topic.strip(), body.count, body.extra.strip())
         except ai.AIError as e:
+            ctx.metrics.ai["rate_limited" if e.status == 429 else "error"] += 1
             raise HTTPException(e.status, t_(e.key, t["lang"])) from None
+        ctx.metrics.ai["ok"] += 1
         return {"questions": questions}
 
     @router.delete("/api/teacher/sets/{set_id}")

@@ -224,6 +224,25 @@ export interface AdminTeacher {
   last_active: number | null; // last time a teacher device used the app
 }
 
+/** Numbers of the admin's status tab (the same as exported at /metrics). */
+export interface AdminStatus {
+  version: string;
+  python: string;
+  started_at: number;      // Unix seconds
+  uptime_seconds: number;
+  counts: { schools: number; teachers: number; students: number; courses: number;
+            question_sets: number; lessons: number; rounds: number; answers: number };
+  activity: { last_teacher: number | null; last_student: number | null; last_lesson: number | null; // ms
+              teachers_24h: number; teachers_7d: number; students_24h: number; students_7d: number };
+  live: { lessons_running: number; rounds_open: number; students_connected: number; teacher_connections: number };
+  server: { memory_bytes: number | null; cpu_seconds: number; threads: number; open_fds: number | null;
+            load: number[] | null; db_bytes: number | null };
+  ai: { enabled: boolean; ok: number; error: number; rate_limited: number };
+  prometheus: boolean;
+  websockets: { student: number; teacher: number };
+  purged: { devices: number; lessons: number };
+}
+
 /** A student device in the admin's student list. */
 export interface AdminStudent {
   id: string;

@@ -154,6 +154,7 @@ WISSMA_ADMIN_TOKEN=          # festes Admin-Token statt des generierten
 WISSMA_PORT=8000             # auf einem Server hinter Caddy: 127.0.0.1:8000
 WISSMA_DOMAIN=wissma.example.de
 WISSMA_MISTRAL_API_KEY=     # optional, siehe „KI-Fragengenerierung“
+WISSMA_METRICS_TOKEN=       # optional, aktiviert /metrics für Prometheus (siehe „Überwachung“)
 ```
 
 **KI-Fragengenerierung (optional).** Mit einem [Mistral](https://console.mistral.ai)-API-Key
@@ -216,6 +217,34 @@ neuen Nickname. Auf der Admin-Seite listet der Tab **Schüler** alle Schüler-iP
 Erstellungsdatum, letzter Aktivität und Punkten (alle Kurse zusammen); ausgewählte Schüler
 lassen sich dort gesammelt löschen (auch während sie verbunden sind: sie werden aus der laufenden
 Stunde entfernt und zurückgesetzt).
+
+## Überwachung
+
+Der Tab **Status** unter `/admin` zeigt Uptime, Speicher, CPU/Last, Datenbankgröße, Anzahl
+Lehrkräfte, Schüler und Kurse, laufende Stunden, verbundene Schüler und die letzte Aktivität.
+
+Für Prometheus exportiert die App dieselben Zahlen (dazu Anfragen und Antwortzeiten pro Route,
+WebSocket-Verbindungen, KI-Anfragen, Aufräum-Zähler) unter `GET /metrics`. Den Endpunkt gibt es
+**erst, wenn du ein Token setzt**: `WISSMA_METRICS_TOKEN` (mindestens 16 Zeichen, nicht das
+Admin-Token). Das Token gilt als `Authorization: Bearer <Token>` oder als Passwort bei HTTP Basic
+Auth (beliebiger Benutzername). Falsche Tokens sind auf 20 pro Adresse und Stunde begrenzt. Die
+Ausgabe enthält keine Namen, Nicknames oder IDs.
+
+```yaml
+# prometheus.yml
+scrape_configs:
+  - job_name: wissma
+    scheme: https
+    metrics_path: /metrics
+    authorization: { credentials: "<WISSMA_METRICS_TOKEN>" }   # oder basic_auth: { username: prometheus, password: ... }
+    static_configs: [{ targets: ["wissma.example.de"] }]
+```
+
+Nützliche Alarme: `up{job="wissma"} == 0` (Server down), `wissma_process_resident_memory_bytes > 1.5e9`
+(Speicher auf einem 2-GB-Server), `rate(wissma_http_requests_total{status="5xx"}[5m]) > 0` (Fehler),
+`wissma_process_open_fds > 800` (viele Verbindungen). Host-Metriken (Festplatte, gesamter RAM/CPU)
+liefert der `node_exporter`, nicht wissma. Soll `/metrics` gar nicht aus dem Internet erreichbar
+sein, beschränke den Pfad in Caddy auf deinen Monitoring-Rechner; das Token bleibt als zweite Schicht.
 
 **Kursende.** Beim Anlegen eines Kurses gibt die Lehrkraft ein Enddatum an
 (später änderbar). Am Tag danach wird der Kurs samt Stunden und Mitgliedschaften
