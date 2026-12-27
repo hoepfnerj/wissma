@@ -520,6 +520,11 @@ def run(cdp):
     t.wait("location.hash.startsWith('#/report/')")
     t.wait("document.body.innerText.includes('Antworten je Gerät')")
     t.shot("15_report")
+    # per question: percentage first, then "X von Y haben geantwortet"
+    lines = t.js("[...document.querySelectorAll('.summary-line')].map(e => e.textContent)")
+    low = t.js("[...document.querySelectorAll('.summary-line strong')].map(e => [parseInt(e.textContent), e.classList.contains('pct-low')])")
+    assert low and all(is_low == (pct < 50) for pct, is_low in low), low   # red only below 50 %
+    assert lines and all(l.index("% richtig") < l.index("haben geantwortet") for l in lines if "% richtig" in l), lines
     # lesson over: every iPad first shows the points of this lesson ...
     for p in studs:
         p.wait("document.body.innerText.includes('Stunde beendet')")

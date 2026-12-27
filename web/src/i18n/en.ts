@@ -370,7 +370,7 @@ export const EN: Dict = {
   "t.average_html": " · Average <strong>{pct} % correct</strong>",
   "t.round_at": "Round {n} · {time}",
   "t.answered_of": "{n} of {total} have answered",
-  "t.pct_correct_html": " · <strong>{pct} % correct</strong>",
+  "t.pct_correct_html": "<strong class=\"{cls}\">{pct} % correct</strong>",
   "t.no_answer_names": "No answer: {names}",
   "t.no_questions_asked": "No questions were asked in this lesson.",
   "t.answers_per_device": "Answers per device",

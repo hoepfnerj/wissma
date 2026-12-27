@@ -1057,10 +1057,13 @@ def test_students_connected_to_another_teachers_lesson(client):
                 recv_until(tw, lambda m: m.get("type") == "ended")
             if mode == "without":
                 assert d["id"] in sb.enrolled and not sb.excluded    # joins B now
-                sees(s1, "9b")
+                st = sees(s1, "9b")
+                assert st["recap"]["id"] == sid_a                    # lesson summary of A comes first
             else:
                 assert d["id"] in sa.enrolled and not sa.excluded    # back in A
-                sees(s1, "7a")
+                st = sees(s1, "7a")
+                assert st["recap"]["id"] == sid_b                    # summary of B, then A's lobby
+                assert st["recap"]["total"] == 0 and "points" in st["recap"]
         for sess in list(live.sessions.values()):
             asyncio.run(live.end_session(sess))
 

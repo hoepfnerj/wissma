@@ -101,6 +101,8 @@ th { font-size: .8rem; color: var(--muted); font-weight: 600; }
 .bar-num small { display: block; font-weight: 400; color: var(--muted); font-size: .75rem; }
 .ok-mark { color: var(--ok); font-weight: 700; }
 .summary-line { margin-top: .8rem; font-size: 1.05rem; }
+/* fewer than half answered correctly: stands out in the report */
+.pct-low { color: var(--bad); }
 
 .side > .card + .card { margin-top: 1rem; }
 .qlist { max-height: 46vh; overflow-y: auto; margin: .6rem -.4rem 0; }

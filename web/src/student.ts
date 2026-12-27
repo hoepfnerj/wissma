@@ -94,8 +94,8 @@ const myVersion = document.querySelector<HTMLMetaElement>('meta[name="wissma-ver
 function maybeReload(): void {
   const v = state?.version;
   if (!myVersion || !v || v === myVersion) return;
-  const recapOn = state!.phase === "idle" && state!.recap && state!.recap.id !== recapDone;
-  const waiting = state!.phase === "lobby" || (state!.phase === "idle" && !recapOn);
+  const recapOn = state!.recap && state!.recap.id !== recapDone;
+  const waiting = (state!.phase === "lobby" || state!.phase === "idle") && !recapOn;
   if (!waiting || pending) return;
   const last = Number(sessionStorage.getItem("wissma.reloaded") || 0);
   if (Date.now() - last < 60000) return; // never loop
@@ -134,7 +134,11 @@ function render(): void {
   clearInterval(ticker);
   if (!state) return;
   landing = false;
-  const recap = state.phase === "idle" && state.recap && state.recap.id !== recapDone ? state.recap : null;
+  // The lesson summary is shown while waiting (idle, or the lobby of another lesson the student
+  // returned to); a question that opens meanwhile takes priority and consumes the summary.
+  const waiting = state.phase === "idle" || state.phase === "lobby";
+  if (state.recap && !waiting) recapDone = state.recap.id;
+  const recap = waiting && state.recap && state.recap.id !== recapDone ? state.recap : null;
   if (recap) {
     if (recapShown !== recap.id) {
       recapShown = recap.id;
@@ -148,7 +152,6 @@ function render(): void {
   const fn: () => string = ({ idle: renderIdle, lobby: renderLobby, open: renderRound,
     closed: renderRound, revealed: renderRound } as Record<string, () => string>)[state.phase] || renderIdle;
   // Leaderboard only while waiting (for the lesson / the next question), never during a round.
-  const waiting = state.phase === "idle" || state.phase === "lobby";
   const board = waiting && state.board?.length ? boardHtml(state.board) : "";
   app.classList.toggle("has-board", !!board);
   app.innerHTML = fn() + board;

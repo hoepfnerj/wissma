@@ -101,6 +101,14 @@ class Snapshots:
     def student_state(self, dev: str) -> dict:
         st = self._student_state(dev)
         st["version"] = self.version  # lets an outdated page reload itself
+        # Summary of the lesson that just ended. Also for a student who is back in ANOTHER running
+        # lesson (he was moved over earlier): the iPad shows it first, then that lesson's view.
+        recap = self.recaps.get(dev)
+        if recap and now_ms() - recap["ended_at"] < self.RECAP_SHOWN_MS:
+            cur = self.session_for_device(dev)
+            if cur is None or cur.id != recap["session_id"]:
+                st["recap"] = {"id": recap["session_id"], "points": recap["points"],
+                               "total": recap["total"]}
         return st
 
     def _student_state(self, dev: str) -> dict:
@@ -113,9 +121,6 @@ class Snapshots:
                 if recap["rows"] is not None:
                     st["board"] = [{k: v for k, v in x.items() if k != "dev"} | {"me": x["dev"] == dev}
                                    for x in recap["rows"]]
-                if now_ms() - recap["ended_at"] < self.RECAP_SHOWN_MS:
-                    st["recap"] = {"id": recap["session_id"], "points": recap["points"],
-                                   "total": recap["total"]}
             return st
         return self._lesson_state(dev, me, s)
 
