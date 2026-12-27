@@ -3,8 +3,10 @@ import sqlite3
 import threading
 from contextlib import contextmanager
 
+from .migrations import migrate
+
 # Version of SCHEMA, stored in `PRAGMA user_version`. Bump it when the schema
-# changes; there are no migrations, an older database must be deleted.
+# changes and add a migration for it in migrations.py (see there).
 SCHEMA_VERSION = 4
 
 SCHEMA = """
@@ -133,20 +135,28 @@ class DB:
         self._init_schema(path)
 
     def _init_schema(self, path: str):
-        """Create the tables in a new database; refuse databases of an older
-        schema version instead of running on a schema that doesn't fit."""
+        """Create the tables in a new database, migrate an older one (migrations.py),
+        refuse everything else instead of running on a schema that doesn't fit."""
         version = self.conn.execute("PRAGMA user_version").fetchone()[0]
         if version == SCHEMA_VERSION:
             return
-        if version == 0 and not self.one("SELECT 1 FROM sqlite_master WHERE type='table'"):
+        has_tables = self.one("SELECT 1 FROM sqlite_master WHERE type='table'")
+        if version == 0 and not has_tables:
             with self.lock:  # one script, all or nothing
                 self.conn.executescript(
                     f"BEGIN;\n{SCHEMA}\nPRAGMA user_version={SCHEMA_VERSION};\nCOMMIT;")
-            return
-        raise RuntimeError(
-            f"Database {path} has schema version {version}, this version of wissma needs "
-            f"{SCHEMA_VERSION}. There is no automatic migration: delete the database "
-            f"file (and its -wal/-shm files) to start with an empty one.")
+        elif version == 0:
+            raise RuntimeError(
+                f"Database {path} has tables but no schema version (it was not made by wissma, or "
+                f"by a very old version). Delete the database file (and its -wal/-shm files) to "
+                f"start with an empty one.")
+        elif version > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"Database {path} has schema version {version}, newer than the {SCHEMA_VERSION} this "
+                f"version of wissma knows. Update wissma (do not run an older version on this database).")
+        else:
+            with self.lock:
+                migrate(self.conn, path, version, SCHEMA_VERSION)
 
     def q(self, sql: str, *args) -> list[dict]:
         with self.lock:

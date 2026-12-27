@@ -712,7 +712,7 @@ def test_admin_token_with_non_ascii_is_rejected(client):
     assert r.status_code == 401
 
 
-def test_schema_is_created_once_and_old_databases_are_refused(tmp_path):
+def test_schema_is_created_once_and_foreign_databases_are_refused(tmp_path):
     import sqlite3
     from app.db import DB, SCHEMA_VERSION
     path = str(tmp_path / "new.db")
@@ -725,7 +725,7 @@ def test_schema_is_created_once_and_old_databases_are_refused(tmp_path):
     con = sqlite3.connect(old)
     con.execute("CREATE TABLE teachers(id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
     con.close()
-    with pytest.raises(RuntimeError, match="delete the database"):
+    with pytest.raises(RuntimeError, match="no schema version"):
         DB(old)
 
 

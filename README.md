@@ -187,6 +187,12 @@ sudo cat /opt/wissma/data/admin_token.txt   # admin token
 * Run **one** uvicorn worker only (live state is in memory).
 * Backup: `sqlite3 data/wissma.db ".backup /backup/wissma-$(date +%F).db"` (cron).
 * A server restart ends running lessons; all answers given so far are kept.
+* **Updates keep your data.** If a new version changes the database, it is migrated
+  automatically at startup (`app/migrations.py`). Before that, the file is copied to
+  `data/wissma.db.v<old version>.bak`; delete these copies once the new version runs well.
+  A step that fails is rolled back and the server refuses to start, with the backup named in
+  the message. To go back to an older wissma, restore that copy. Developers: see the
+  instructions at the top of `app/migrations.py`.
 
 ## Privacy
 
@@ -215,7 +221,7 @@ app/routes/       HTTP + WebSocket endpoints by area (pages, device, teacher, se
 app/live/         running lessons: state objects, snapshots, rounds/timer/answers, push to devices
 app/context.py    shared services, auth and rate-limit helpers
 app/report.py     lesson report (used by report page and CSV export)
-app/db.py         SQLite schema (no migrations: a schema change needs a new, empty database)
+app/db.py         SQLite schema; older databases are migrated automatically (app/migrations.py)
 app/nicknames.py  nickname word lists
 app/i18n.py       server-side texts per school language (errors, CSV, page titles)
 web/src/         TypeScript front end (student, teacher/, admin, qformat, i18n/ = all UI texts de + en);

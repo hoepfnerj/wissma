@@ -193,6 +193,12 @@ sudo cat /opt/wissma/data/admin_token.txt   # Admin-Token
 * Backup: `sqlite3 data/wissma.db ".backup /backup/wissma-$(date +%F).db"` (Cron).
 * Ein Neustart des Servers beendet laufende Stunden; alle bis dahin gegebenen
   Antworten bleiben erhalten.
+* **Updates behalten die Daten.** Ändert eine neue Version die Datenbank, wird sie beim Start
+  automatisch migriert (`app/migrations.py`). Vorher wird die Datei nach
+  `data/wissma.db.v<alte Version>.bak` kopiert; diese Kopien kannst du löschen, sobald die neue
+  Version gut läuft. Schlägt ein Schritt fehl, wird er zurückgerollt und der Server startet nicht;
+  die Fehlermeldung nennt das Backup. Zurück zu einer älteren Version: diese Kopie wiederherstellen.
+  Für Entwickler: Anleitung am Anfang von `app/migrations.py`.
 
 ## Datenschutz
 
@@ -224,7 +230,7 @@ app/routes/       HTTP- und WebSocket-Endpunkte nach Bereich (pages, device, tea
 app/live/         laufende Stunden: Zustandsobjekte, Snapshots, Runden/Timer/Antworten, Push an die Geräte
 app/context.py    gemeinsame Dienste, Auth- und Rate-Limit-Helfer
 app/report.py     Stundenbericht (Berichtsseite und CSV-Export)
-app/db.py         SQLite-Schema (keine Migrationen: eine Schemaänderung braucht eine neue, leere Datenbank)
+app/db.py         SQLite-Schema; ältere Datenbanken werden automatisch migriert (app/migrations.py)
 app/nicknames.py  Wortlisten für Nicknames
 app/i18n.py       Server-Texte je Schulsprache (Fehler, CSV, Seitentitel)
 web/src/         TypeScript-Frontend (student, teacher/, admin, qformat, i18n/ = alle UI-Texte de + en);
