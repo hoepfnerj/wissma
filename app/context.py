@@ -10,7 +10,7 @@ from .db import DB
 from .i18n import LANGUAGES, I18n
 from .live import Live
 from .schemas import DeviceAuth
-from .util import SlidingLimiter, hash_secret, new_code, now_ms, static_version
+from .util import DistinctLimiter, SlidingLimiter, hash_secret, new_code, now_ms, static_version
 
 BASE = pathlib.Path(__file__).resolve().parent.parent
 STATIC = BASE / "static"
@@ -36,11 +36,22 @@ class AppContext:
             # same school address; the strict limit is per device.
             "bad_join": SlidingLimiter(150, 600),
             "bad_join_device": SlidingLimiter(10, 600),  # per device id
+            # Over ALL addresses: different wrong codes per hour. Stops guessing with many IPs or
+            # many freshly made devices. While it is full, only addresses that sent a wrong code
+            # themselves this hour (bad_join_hour) are refused; everybody else can still join, so
+            # an attacker mostly locks out himself. Running lessons and registered iPads are
+            # unaffected. Typing the same wrong code over and over counts once.
+            "bad_join_all": DistinctLimiter(200, 3600),
+            "bad_join_hour": SlidingLimiter(10**9, 3600),  # wrong codes per IP in the last hour (count only)
             # Setup page (exposed, grants a teacher login): strict. Every attempt counts per IP,
             # wrong ones even stricter, and wrong ones are also capped over ALL addresses.
             "claim_try": SlidingLimiter(15, 600),    # attempts per IP per 10 min
             "bad_claim": SlidingLimiter(5, 3600),    # wrong setup codes per IP per hour
             "bad_claim_all": SlidingLimiter(30, 3600),  # wrong setup codes overall per hour
+            # Admin token: only failures count; while a limit is full even the right token is
+            # refused until the hour is over (the admin can wait or restart the server).
+            "bad_admin": SlidingLimiter(5, 3600),       # wrong tokens per IP per hour
+            "bad_admin_all": SlidingLimiter(30, 3600),  # wrong tokens overall per hour
         }
 
     def t(self, key: str, lang: str | None = None) -> str:
@@ -86,9 +97,15 @@ class AppContext:
         return row
 
     async def admin_auth(self, request: Request, authorization: str = Header(default="")) -> None:
+        self.limit_check("bad_admin", request)
+        if self.limits["bad_admin_all"].blocked("*"):
+            raise HTTPException(429, self.t("err.too_many", self.request_lang(request)),
+                                headers={"Retry-After": "600"})
         # bytes: compare_digest raises TypeError for non-ASCII str (-> 500)
         if not secrets.compare_digest(authorization.removeprefix("Bearer ").strip().encode(),
                                       self.admin_token.encode()):
+            self.limits["bad_admin"].add(self.client_ip(request))
+            self.limits["bad_admin_all"].add("*")
             raise HTTPException(401, self.t("err.unauthorized", self.request_lang(request)))
 
     def device_auth(self, a: DeviceAuth) -> dict:

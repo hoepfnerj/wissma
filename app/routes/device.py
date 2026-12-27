@@ -34,6 +34,8 @@ def build(ctx: AppContext) -> APIRouter:
     async def join_course(body: JoinIn, request: Request):
         lang = ctx.request_lang(request)
         ctx.limit_check("bad_join", request)
+        if ctx.limits["bad_join_all"].blocked() and ctx.limits["bad_join_hour"].count(ctx.client_ip(request)):
+            raise HTTPException(429, t_("err.too_many", lang), headers={"Retry-After": "600"})
         dev = None
         if body.id is not None or body.secret is not None:
             dev = ctx.device_auth(DeviceAuth(id=body.id or "", secret=body.secret or ""))
@@ -46,6 +48,8 @@ def build(ctx: AppContext) -> APIRouter:
                    "WHERE c.join_code=? AND c.archived=0 AND t.active=1", code)
         if not c:
             ctx.limits["bad_join"].add(ctx.client_ip(request))
+            ctx.limits["bad_join_all"].add(code)
+            ctx.limits["bad_join_hour"].add(ctx.client_ip(request))
             if dev:
                 ctx.limits["bad_join_device"].add(dev["id"])
             raise HTTPException(404, t_("err.join_code", lang))

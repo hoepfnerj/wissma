@@ -34,7 +34,7 @@ def free_port():
 PORT = free_port()
 DEBUG_PORT = free_port()
 BASE = f"http://127.0.0.1:{PORT}"
-ADMIN = "e2e-admin"
+ADMIN = "e2e-admin-token-0123456789"
 def find_browser():
     """Chromium-based browser: $WISSMA_BROWSER (full path) or the first one found on PATH."""
     explicit = os.environ.get("WISSMA_BROWSER")

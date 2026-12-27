@@ -1096,3 +1096,43 @@ def test_admin_sees_whether_and_when_teacher_joined(client):
     assert joined and row()["last_active"] >= joined
     client.get("/api/teacher/me", headers={"Authorization": f"Bearer {token}"})
     assert row()["joined_at"] == joined and row()["last_active"] >= joined  # joined stays, activity moves
+
+
+def test_wrong_join_codes_are_limited_over_all_addresses(client):
+    th = make_teacher(client)
+    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    limits = client.app.state.limits
+    limits["bad_join_all"].limit = 3
+    join = lambda code: client.post("/api/device/join", json={"code": code})
+    # one wrong code typed again and again counts once (a class with a wrong code on the board)
+    assert [join("AAAAA").status_code for _ in range(5)] == [404] * 5
+    assert join("CCCCC").status_code == 404 and join("DDDDD").status_code == 404  # 3 different codes
+    # the cap is full: this address sent wrong codes itself -> refused, even with the right code
+    assert join(course["join_code"]).status_code == 429
+    assert join("EEEEE").status_code == 429
+    # an address without wrong codes this hour (another school) is NOT affected
+    limits["bad_join_hour"].events.clear()
+    assert join(course["join_code"]).status_code == 200
+    # window over: the cap is empty again
+    limits["bad_join_all"].seen.clear()
+    assert join("FFFFF").status_code == 404
+
+
+def test_admin_token_brute_force_is_limited(client, monkeypatch):
+    limits = client.app.state.limits
+    for k in ("bad_admin", "bad_admin_all"):
+        limits[k].events.clear()
+    limits["bad_admin"].limit = 3
+    bad = lambda: client.get("/api/admin/schools", headers={"Authorization": "Bearer nope"}).status_code
+    assert [bad() for _ in range(4)] == [401, 401, 401, 429]
+    assert client.get("/api/admin/schools", headers=admin(client)).status_code == 429  # even the right token waits
+    limits["bad_admin"].events.clear()
+    assert client.get("/api/admin/schools", headers=admin(client)).status_code == 200
+    # a self-chosen token must be long enough
+    from app.maintenance import load_admin_token
+    import pathlib
+    monkeypatch.setenv("WISSMA_ADMIN_TOKEN", "short")
+    with pytest.raises(SystemExit):
+        load_admin_token(pathlib.Path("."))
+    monkeypatch.setenv("WISSMA_ADMIN_TOKEN", "a-long-enough-token-123")
+    assert load_admin_token(pathlib.Path(".")) == "a-long-enough-token-123"

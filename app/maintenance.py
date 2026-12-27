@@ -14,9 +14,16 @@ log = logging.getLogger("wissma")
 DAY_MS = 86_400_000
 
 
+MIN_ADMIN_TOKEN_LENGTH = 16  # a self-chosen token must not be guessable
+
+
 def load_admin_token(data_dir: pathlib.Path) -> str:
     env = os.environ.get("WISSMA_ADMIN_TOKEN")
     if env:
+        if len(env) < MIN_ADMIN_TOKEN_LENGTH:
+            raise SystemExit(f"WISSMA_ADMIN_TOKEN is too short ({len(env)} characters, need at least "
+                             f"{MIN_ADMIN_TOKEN_LENGTH}). Leave it unset for a random token in "
+                             "data/admin_token.txt.")
         return env
     path = data_dir / "admin_token.txt"
     if path.exists():

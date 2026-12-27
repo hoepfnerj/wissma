@@ -75,6 +75,30 @@ class TokenBucket:
         return False
 
 
+class DistinctLimiter:
+    """At most `limit` DIFFERENT values per `window` seconds, over everybody. The same value
+    again counts once, so a class typing one wrong code over and over does not trip it,
+    while someone trying out many codes does."""
+
+    def __init__(self, limit: int, window: float):
+        self.limit, self.window = limit, window
+        self.seen: dict[str, float] = {}
+
+    def _prune(self) -> None:
+        cutoff = time.monotonic() - self.window
+        for v in [v for v, t in self.seen.items() if t <= cutoff]:
+            del self.seen[v]
+
+    def blocked(self) -> bool:
+        self._prune()
+        return len(self.seen) >= self.limit
+
+    def add(self, value: str) -> None:
+        self._prune()
+        if value not in self.seen and len(self.seen) < self.limit:  # bounded memory
+            self.seen[value] = time.monotonic()
+
+
 class SlidingLimiter:
     """At most `limit` events per `window` seconds per key (e.g. client IP), in memory."""
 
@@ -93,6 +117,9 @@ class SlidingLimiter:
 
     def blocked(self, key: str) -> bool:
         return len(self._recent(key)) >= self.limit
+
+    def count(self, key: str) -> int:
+        return len(self._recent(key))
 
     def add(self, key: str) -> None:
         self.events.setdefault(key, self._recent(key)).append(time.monotonic())
