@@ -9,6 +9,16 @@ from zoneinfo import ZoneInfo
 CODE_ALPHABET = "ACDEFHJKLMNPRTUVWXY34679"
 
 
+def static_version(root) -> str:
+    """Short hash over the shipped frontend files (js/css/html). Changes with every
+    release; the student page compares it with the one the server reports."""
+    h = hashlib.sha1()
+    for p in sorted(root.glob("*.html")) + sorted(root.glob("*.css")) + sorted((root / "js").glob("*.js")):
+        h.update(p.name.encode())
+        h.update(p.read_bytes())
+    return h.hexdigest()[:12]
+
+
 def now_ms() -> int:
     return int(time.time() * 1000)
 

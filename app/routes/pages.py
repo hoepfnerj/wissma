@@ -23,6 +23,7 @@ def build(ctx: AppContext) -> APIRouter:
         lang = lang if lang in LANGUAGES else ctx.i18n.lang
         html = (STATIC / name).read_text("utf-8")
         repl["LANG"] = lang
+        repl["VERSION"] = ctx.version
         for k, v in repl.items():
             html = html.replace("{{" + k + "}}", v)
         html = re.sub(r"\{\{t:([\w.]+)\}\}", lambda m: html_escape(t_(m.group(1), lang)), html)

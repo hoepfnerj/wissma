@@ -28,6 +28,7 @@ class Live(Snapshots):
     def __init__(self, db: DB, i18n: I18n):
         self.db = db
         self.i18n = i18n
+        self.version = ""  # release id of the frontend, sent to the iPads (set by AppContext)
         self.sessions: dict[int, Session] = {}
         self.students: dict[str, set[WebSocket]] = {}
         # device -> what it sees after its lesson ended (in memory only)

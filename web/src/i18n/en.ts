@@ -81,6 +81,7 @@ export const EN: Dict = {
   "a.logout": "Sign out",
   "a.teacher_placeholder": "Teacher's name, e.g. Ms Miller",
   "a.create_teacher": "Add teacher",
+  "a.version": "Version",
   "a.setup_for": "Setup code for {name}",
   "a.code": "Code:",
   "a.link": "Link:",

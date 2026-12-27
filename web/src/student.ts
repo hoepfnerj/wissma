@@ -89,6 +89,23 @@ function connect(): void {
   });
 }
 
+// ---------------------------------------------------------------- new release
+// The server reports the release id of its frontend. If this page is older (the iPad kept the
+// app in memory across a deploy), reload it – but only while waiting, never during a question.
+const myVersion = document.querySelector<HTMLMetaElement>('meta[name="wissma-version"]')?.content || "";
+
+function maybeReload(): void {
+  const v = state?.version;
+  if (!myVersion || !v || v === myVersion) return;
+  const recapOn = state!.phase === "idle" && state!.recap && state!.recap.id !== recapDone;
+  const waiting = state!.phase === "lobby" || (state!.phase === "idle" && !recapOn);
+  if (!waiting || pending) return;
+  const last = Number(sessionStorage.getItem("wissma.reloaded") || 0);
+  if (Date.now() - last < 60000) return; // never loop
+  sessionStorage.setItem("wissma.reloaded", String(Date.now()));
+  location.reload();
+}
+
 function onState(msg: StudentState): void {
   state = msg;
   applyLang(msg.lang, LANG_KEY); // the school's language; render() below uses it
@@ -105,6 +122,7 @@ function onState(msg: StudentState): void {
     wake.release();
   }
   render();
+  maybeReload();
 }
 
 // ------------------------------------------------------------------ render
@@ -157,6 +175,7 @@ function dismissRecap(): void {
   clearTimeout(recapTimer);
   if (state?.recap) recapDone = state.recap.id;
   render();
+  maybeReload();
 }
 
 function renderIdle(): string {

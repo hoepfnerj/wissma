@@ -10,7 +10,7 @@ from .db import DB
 from .i18n import LANGUAGES, I18n
 from .live import Live
 from .schemas import DeviceAuth
-from .util import SlidingLimiter, hash_secret, new_code, now_ms
+from .util import SlidingLimiter, hash_secret, new_code, now_ms, static_version
 
 BASE = pathlib.Path(__file__).resolve().parent.parent
 STATIC = BASE / "static"
@@ -22,6 +22,8 @@ class AppContext:
         self.db = db
         self.i18n = i18n
         self.live = live
+        self.version = static_version(STATIC)  # one per server start = per release
+        live.version = self.version
         self.admin_token = admin_token
         # Abuse limits per client IP, generous on purpose: a whole school may sit
         # behind ONE address (30 iPads register within a minute). They stop

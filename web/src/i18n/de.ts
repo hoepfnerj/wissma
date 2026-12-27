@@ -81,6 +81,7 @@ export const DE: Dict = {
   "a.logout": "Abmelden",
   "a.teacher_placeholder": "Name der Lehrkraft, z.B. Frau Müller",
   "a.create_teacher": "Lehrkraft anlegen",
+  "a.version": "Version",
   "a.setup_for": "Einrichtungs-Code für {name}",
   "a.code": "Code:",
   "a.link": "Link:",

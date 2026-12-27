@@ -42,6 +42,7 @@ export type StudentPhase = "idle" | "lobby" | "open" | "closed" | "revealed";
 
 export interface StudentState {
   type: "state";
+  version?: string;           // frontend release of the server (see maybeReload)
   phase: StudentPhase;
   me: StudentMe;
   lang?: string;              // language of the school of the lesson / last joined course

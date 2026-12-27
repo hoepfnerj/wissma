@@ -14,6 +14,7 @@ class Snapshots:
     i18n: I18n
     sessions: dict[int, Session]
     students: dict[str, set]
+    version: str
 
     # ------------------------------------------------------------ lookups
     def session_for_course(self, course_id: int) -> Session | None:
@@ -98,6 +99,11 @@ class Snapshots:
                                 "points": lesson.get(dev, 0), "total": len(revealed)}
 
     def student_state(self, dev: str) -> dict:
+        st = self._student_state(dev)
+        st["version"] = self.version  # lets an outdated page reload itself
+        return st
+
+    def _student_state(self, dev: str) -> dict:
         me = self.db.one("SELECT nickname, emoji FROM devices WHERE id=?", dev) or {}
         s = self.session_for_device(dev)
         if s is None:

@@ -1063,3 +1063,22 @@ def test_students_connected_to_another_teachers_lesson(client):
                 sees(s1, "7a")
         for sess in list(live.sessions.values()):
             asyncio.run(live.end_session(sess))
+
+
+def test_frontend_version_reaches_student_page_and_state(client):
+    import re as _re
+    version = client.app.state.ctx.version
+    assert _re.fullmatch(r"[0-9a-f]{12}", version)
+    assert f'<meta name="wissma-version" content="{version}">' in client.get("/").text
+    th = make_teacher(client)
+    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    d = make_device(client, course["join_code"])
+    with client.websocket_connect("/ws/student") as s1:
+        s1.send_json({"auth": {"id": d["id"], "secret": d["secret"]}})
+        assert recv_until(s1, lambda m: m.get("type") == "state")["version"] == version
+
+
+def test_admin_page_shows_version_even_when_logged_out(client):
+    version = client.app.state.ctx.version
+    html = client.get("/admin").text  # no token: the login screen is what the page shows
+    assert f"<code>{version}</code>" in html and "{{VERSION}}" not in html
