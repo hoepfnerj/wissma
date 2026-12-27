@@ -108,7 +108,9 @@ Die Anwendung gibt es auf **Deutsch** (Standard) und **Englisch**.
 Nicknames sind in beiden Sprachen englisch; vorhandene Fragensammlungen und
 frühere Ergebnisse werden nicht übersetzt.
 
-## Lokal starten
+## Lokale Entwicklung
+
+Zum Arbeiten am Code. Um wissma auf einem Server zu betreiben, siehe [Deployment](#deployment-docker-compose).
 
 ```bash
 python -m venv .venv
@@ -124,7 +126,7 @@ Das Admin-Token wird beim ersten Start in `data/admin_token.txt` angelegt
 
 Zum Testen mit echten iPads im lokalen Netz `http://<pc-ip>:8000/` verwenden –
 „Zum Home-Bildschirm“ als eigenständige App und die Zwischenablage brauchen
-allerdings HTTPS; für vollständige Tests daher den VPS nutzen.
+allerdings HTTPS; für vollständige Tests daher einen Server nutzen (siehe Deployment).
 
 ## Tests
 
@@ -136,25 +138,46 @@ python tests/e2e_browser.py                # Headless Edge/Chrome/Chromium, Scre
 python tests/make_screenshots.py            # erzeugt die README-Screenshots in docs/ (de + en)
 ```
 
-## Docker / Docker Compose
+## Deployment (Docker Compose)
+
+wissma ist dafür gedacht, als Docker-Container zu laufen, mit Caddy davor für HTTPS. Ein VPS mit 1 vCPU /
+2 GB reicht völlig. Du brauchst einen Server mit Docker (Compose v2) und einen Domainnamen, der auf ihn zeigt.
+Die Ports 80 und 443 müssen offen sein (HTTPS ist für „Zum Home-Bildschirm“ und die Zwischenablage nötig);
+von außen sollten nur 22, 80 und 443 erreichbar sein.
+
+### Einrichten
 
 ```bash
-docker compose up -d --build              # App unter http://localhost:8000
-docker compose exec wissma cat data/admin_token.txt   # Admin-Token
-docker compose logs -f wissma
+git clone <repo> /opt/wissma && cd /opt/wissma       # liefert docker-compose.yml und deploy/Caddyfile.docker
+cat > .env <<'EOF'
+WISSMA_DOMAIN=wissma.example.de
+WISSMA_PORT=127.0.0.1:8000                           # die App ist NUR über Caddy erreichbar
+WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest         # fertiges Image; weglassen, um auf dem Server zu bauen
+EOF
+docker compose pull                                  # entfällt beim Bauen auf dem Server
+docker compose --profile https up -d                 # mit --build, um stattdessen auf dem Server zu bauen
+docker compose exec wissma cat data/admin_token.txt  # das Admin-Token
 ```
 
-Die Daten (SQLite + Admin-Token) liegen im benannten Volume `wissma-data` und
-überstehen deshalb Rebuilds. Optionale Einstellungen in einer `.env`-Datei
-neben der Compose-Datei:
+Dann `https://wissma.example.de/admin` öffnen. Caddy holt und erneuert das Zertifikat selbst.
+**`WISSMA_PORT=127.0.0.1:8000` auf einem öffentlichen Server nicht weglassen**: sonst bleibt die App direkt
+auf Port 8000 erreichbar und umgeht Caddy (Docker veröffentlicht Ports an der Host-Firewall, z. B. ufw, vorbei).
+
+Das fertige Image wird bei jedem Push auf `main` für amd64 und arm64 gebaut
+(`.github/workflows/docker.yml`, GitHub Container Registry).
+
+### Konfiguration
+
+Alle Einstellungen stehen in der `.env`-Datei neben der `docker-compose.yml`:
 
 ```ini
+WISSMA_DOMAIN=wissma.example.de
+WISSMA_PORT=127.0.0.1:8000   # für einen schnellen Test ohne HTTPS: 8000 (siehe unten)
+WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest
 WISSMA_TZ=Europe/Berlin
 WISSMA_ADMIN_TOKEN=          # festes Admin-Token statt des generierten
-WISSMA_PORT=8000             # auf einem Server hinter Caddy: 127.0.0.1:8000
-WISSMA_DOMAIN=wissma.example.de
-WISSMA_MISTRAL_API_KEY=     # optional, siehe „KI-Fragengenerierung“
-WISSMA_METRICS_TOKEN=       # optional, aktiviert /metrics für Prometheus (siehe „Überwachung“)
+WISSMA_MISTRAL_API_KEY=      # optional, siehe „KI-Fragengenerierung“
+WISSMA_METRICS_TOKEN=        # optional, aktiviert /metrics für Prometheus (siehe „Überwachung“)
 ```
 
 **KI-Fragengenerierung (optional).** Mit einem [Mistral](https://console.mistral.ai)-API-Key
@@ -165,24 +188,43 @@ an die Sammlung an; die Lehrkraft prüft sie. Gesendet werden nur Thema, Fach, K
 Zusatzwünsche, nie Schülerdaten. Limits: 20 Anfragen pro Lehrkraft und 200 insgesamt pro Stunde.
 Ohne Key erstellt der Dialog nur einen Prompt zum Kopieren in einen Chatbot.
 
-Zeigt eine öffentliche Domain auf den Server (Ports 80/443 offen), startet
-`docker compose --profile https up -d --build` den mitgelieferten Caddy mit
-automatischem HTTPS.
-**Auf einem öffentlichen Server zusätzlich `WISSMA_PORT=127.0.0.1:8000` in `.env`
-setzen**, sonst bleibt die App direkt auf Port 8000 erreichbar und umgeht Caddy
-(Docker veröffentlicht Ports an der Host-Firewall, z. B. ufw, vorbei). Von außen
-sollten nur 22, 80 und 443 erreichbar sein.
-Backup: `docker compose exec wissma python -c "import sqlite3; sqlite3.connect('data/wissma.db').backup(sqlite3.connect('data/backup.db'))"`
-und `data/backup.db` mit `docker compose cp wissma:/app/data/backup.db .` herauskopieren.
+Die App vertraut `X-Forwarded-For` nur von Loopback und privaten Netzen
+(`WISSMA_TRUSTED_PROXIES`, kommagetrennte IPs/CIDRs); dadurch bleiben die Begrenzungen pro
+IP-Adresse aussagekräftig. Durch Dockers Port-Veröffentlichung können direkte Verbindungen privat
+aussehen, ein weiterer Grund, an `127.0.0.1` zu binden.
 
-## Deployment (VPS, 1 vCPU / 2 GB reichen völlig)
+### Betrieb
+
+* Die Daten (SQLite + Admin-Token) liegen im Docker-Volume `wissma-data` und überstehen Updates und Rebuilds.
+* **Update:** `git pull && docker compose pull && docker compose --profile https up -d`
+  (beim Bauen auf dem Server: `docker compose --profile https up -d --build`).
+* **Updates behalten die Daten.** Ändert eine neue Version die Datenbank, wird sie beim Start
+  automatisch migriert (`app/migrations.py`). Vorher wird die Datei nach
+  `data/wissma.db.v<alte Version>.bak` kopiert; diese Kopien kannst du löschen, sobald die neue
+  Version gut läuft. Schlägt ein Schritt fehl, wird er zurückgerollt und der Server startet nicht;
+  die Fehlermeldung nennt das Backup. Zurück zu einer älteren Version: diese Kopie wiederherstellen.
+  Für Entwickler: Anleitung am Anfang von `app/migrations.py`.
+* **Backup:** `docker compose exec wissma python -c "import sqlite3; sqlite3.connect('data/wissma.db').backup(sqlite3.connect('data/backup.db'))"`
+  und `data/backup.db` mit `docker compose cp wissma:/app/data/backup.db .` herauskopieren (z. B. per Cron).
+* **Logs:** `docker compose logs -f wissma` (rotiert: höchstens 3 x 10 MB pro Container).
+* Ein Neustart des Servers beendet laufende Stunden; alle bis dahin gegebenen Antworten bleiben erhalten.
+* Nur **einen** uvicorn-Worker betreiben (der Live-Zustand liegt im Speicher); das Image tut das bereits.
+* **Schneller Test ohne HTTPS** (z. B. auf einem PC im Schulnetz): `docker compose up -d --build` startet die App
+  unter `http://localhost:8000` (iPads: `http://<pc-ip>:8000`); „Zum Home-Bildschirm“ als eigenständige App und
+  die Zwischenablage brauchen HTTPS, für den echten Betrieb also einen Server nutzen.
+* Ohne Compose: `docker run -d --name wissma --restart unless-stopped -p 127.0.0.1:8000:8000 -v wissma-data:/app/data ghcr.io/hoepfnerj/wissma:latest`
+  (einen eigenen Reverse-Proxy mit WebSocket-Unterstützung davorsetzen).
+
+### Ohne Docker (systemd)
+
+Nur falls Docker keine Option ist: Python 3.12 und Node 22+ auf dem Server, die App läuft unter systemd
+(`deploy/wissma.service`, ein Worker) hinter Caddy (`deploy/Caddyfile`).
 
 ```bash
 sudo useradd --system --home /opt/wissma wissma
-sudo git clone <repo> /opt/wissma        # oder den Ordner kopieren
-cd /opt/wissma
-sudo npm ci && sudo npm run build      # Frontend -> static/js (braucht Node 22+; oder stattdessen das Docker-Image nutzen)
+sudo git clone <repo> /opt/wissma && cd /opt/wissma
 sudo python3 -m venv .venv && sudo .venv/bin/pip install -r requirements.lock
+sudo npm ci && sudo npm run build      # Frontend -> static/js
 sudo mkdir -p data && sudo chown -R wissma:wissma /opt/wissma
 sudo cp deploy/wissma.service /etc/systemd/system/ && sudo systemctl enable --now wissma
 # Caddy (https://caddyserver.com/docs/install): deploy/Caddyfile nach /etc/caddy/Caddyfile kopieren
@@ -190,16 +232,8 @@ sudo systemctl reload caddy
 sudo cat /opt/wissma/data/admin_token.txt   # Admin-Token
 ```
 
-* Nur **einen** uvicorn-Worker betreiben (der Live-Zustand liegt im Speicher).
-* Backup: `sqlite3 data/wissma.db ".backup /backup/wissma-$(date +%F).db"` (Cron).
-* Ein Neustart des Servers beendet laufende Stunden; alle bis dahin gegebenen
-  Antworten bleiben erhalten.
-* **Updates behalten die Daten.** Ändert eine neue Version die Datenbank, wird sie beim Start
-  automatisch migriert (`app/migrations.py`). Vorher wird die Datei nach
-  `data/wissma.db.v<alte Version>.bak` kopiert; diese Kopien kannst du löschen, sobald die neue
-  Version gut läuft. Schlägt ein Schritt fehl, wird er zurückgerollt und der Server startet nicht;
-  die Fehlermeldung nennt das Backup. Zurück zu einer älteren Version: diese Kopie wiederherstellen.
-  Für Entwickler: Anleitung am Anfang von `app/migrations.py`.
+Backup dort: `sqlite3 data/wissma.db ".backup /backup/wissma-$(date +%F).db"`. Update: `git pull`, `npm ci && npm run build`,
+`pip install -r requirements.lock`, `systemctl restart wissma`.
 
 ## Datenschutz
 
@@ -276,19 +310,6 @@ deploy/           systemd-Unit, Caddyfile
 Vorschläge für falsche Antworten per lokaler KI (Ollama), Bilder/Formeln in
 Fragen, Fragensammlungen zwischen Lehrkräften teilen, Verteilung als
 Jamf-Web-Clip, direkter PDF-Download.
-
-## Fertiges Docker-Image
-Jeder Push auf `main` baut ein Image für amd64 und arm64 und veröffentlicht es
-in der GitHub Container Registry (`.github/workflows/docker.yml`). Auf einem
-beliebigen Host:
-```
-docker run -d --name wissma --restart unless-stopped -p 8000:8000 \
-  -v wissma-data:/app/data ghcr.io/hoepfnerj/wissma:latest
-docker exec wissma cat data/admin_token.txt
-```
-Oder mit Compose: `WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest` in `.env`
-eintragen, dann `docker compose pull && docker compose up -d`.
-Update: `docker compose pull && docker compose up -d` (Daten bleiben im Volume).
 
 ## Lizenz
 [PolyForm Noncommercial 1.0.0](LICENSE.md): Nutzung, Änderung und Weitergabe
