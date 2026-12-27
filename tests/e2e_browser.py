@@ -512,6 +512,10 @@ def run(cdp):
         p.wait("document.body.innerText.includes('Richtig') || document.body.innerText.includes('Leider falsch')")
         assert p.js("document.querySelector('#board')") is None
 
+    # regression: a question previewed in the list must not cover the result of a spontaneous
+    # round (it hid the reveal button)
+    t.click("[data-qi='0']")
+    t.wait("document.querySelector('#current').classList.contains('not-started-card')")
     # quick A-D round
     t.click("[data-quick=abcd]")
     for p in studs:
@@ -527,12 +531,10 @@ def run(cdp):
     assert t.js("document.querySelector('#boardBtn').disabled") is False
     assert t.js("document.querySelector('#current .bar.selected')?.dataset.mark") == "2"  # kept after closing
     t.shot("14_live_quick_mark")
+    assert t.js("document.querySelector('#current').classList.contains('not-started-card')") is False
+    t.wait("document.querySelector('#current [data-reveal]') !== null")
     t.click("[data-reveal]")
     studs[0].wait("document.body.innerText.includes('Richtig')")
-    # regression: a question previewed in the list must not cover the result of a spontaneous
-    # round (it hid the reveal button)
-    t.click("[data-qi='0']")
-    t.wait("document.querySelector('#current').classList.contains('not-started-card')")
 
     # student chip in the live view: menu with "Neuer Name" / "Aus Kurs entfernen …" (cancelled here)
     t.js("document.querySelector('#devSummary').closest('details') && (document.querySelector('#devSummary').closest('details').open = true)")
@@ -548,8 +550,6 @@ def run(cdp):
     t.click("#chips [data-dev]")
     t.wait("!!document.querySelector('#modal [data-c=delete]')")
     t.click("#modal [data-c=delete]")
-    assert t.js("document.querySelector('#current').classList.contains('not-started-card')") is False
-    t.wait("document.querySelector('#current [data-reveal]') !== null")
     t.wait("document.querySelector('#modal').innerText.includes('Punkte in diesem Kurs werden gelöscht')")
     t.shot("14b_live_delete_student")
     t.click("#modal [data-x]")
