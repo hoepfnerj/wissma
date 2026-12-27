@@ -199,6 +199,14 @@ Kurszugehörigkeiten und Antworten gelöscht (`WISSMA_DEVICE_RETENTION_DAYS`,
 Standard 365); ein solches iPad meldet sich einfach neu an und bekommt einen
 neuen Nickname.
 
+**Kursende.** Beim Anlegen eines Kurses gibt die Lehrkraft ein Enddatum an
+(später änderbar). Am Tag danach wird der Kurs samt Stunden und Mitgliedschaften
+gelöscht, die Punkte der Schüler darin verschwinden. Vorher wird die
+Abschluss-Rangliste gespeichert und bleibt für die Lehrkraft einsehbar (nur
+Nicknames und Punkte). Der Admin kann pro Schule ein Standard-Kursende
+hinterlegen (z.B. 31.07., jedes Jahr); es ist nur die Vorbelegung, die Lehrkraft
+kann ein anderes Datum wählen.
+
 ## Aufbau
 
 ```

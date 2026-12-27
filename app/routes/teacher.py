@@ -1,12 +1,14 @@
 """Teacher API: sign-in, courses, enrolled devices, starting a lesson."""
 
 import json
+from datetime import date
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..context import AppContext
 from ..schemas import ClaimIn, CourseIn
+from ..course_end import next_occurrence, wipe_course
 from ..util import hash_secret, new_code, new_course_code, new_token, now_ms
 
 
@@ -43,15 +45,25 @@ def build(ctx: AppContext) -> APIRouter:
     @router.get("/api/teacher/me")
     async def me(t=Depends(ctx.teacher_auth)):
         db.run("UPDATE teacher_tokens SET last_used=? WHERE id=?", now_ms(), t["token_id"])
-        return {"id": t["id"], "name": t["name"], "school": t["school"], "lang": t["lang"]}
+        return {"id": t["id"], "name": t["name"], "school": t["school"], "lang": t["lang"],
+                "default_course_end": next_occurrence(t["year_end"], date.today())}
 
     @router.post("/api/teacher/setup-code")
     async def teacher_setup_code(t=Depends(ctx.teacher_auth)):
         return ctx.create_setup_code(t["id"])
 
+    @router.get("/api/teacher/year-boards")
+    async def year_boards(t=Depends(ctx.teacher_auth)):
+        """Final leaderboards of this teacher's ended courses, newest first."""
+        rows = db.q("SELECT id, course_name, course_end, rows FROM year_boards WHERE teacher_id=? "
+                    "ORDER BY course_end DESC, course_name COLLATE NOCASE", t["id"])
+        for r in rows:
+            r["rows"] = json.loads(r["rows"])
+        return rows
+
     @router.get("/api/teacher/courses")
     async def list_courses(t=Depends(ctx.teacher_auth)):
-        rows = db.q("SELECT c.id, c.name, c.subject, c.class_name, c.join_code, "
+        rows = db.q("SELECT c.id, c.name, c.subject, c.class_name, c.end_date, c.join_code, "
                     "(SELECT COUNT(*) FROM enrollments e WHERE e.course_id=c.id) AS devices "
                     "FROM courses c WHERE c.teacher_id=? AND c.archived=0 ORDER BY c.name", t["id"])
         for r in rows:
@@ -61,22 +73,22 @@ def build(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/teacher/courses")
     async def create_course(body: CourseIn, t=Depends(ctx.teacher_auth)):
-        name, subject, klass = body.clean(ctx.tr(t["lang"]))
+        name, subject, klass, end_date = body.clean(ctx.tr(t["lang"]))
         while True:
             code = new_course_code()
             if not db.one("SELECT 1 FROM courses WHERE join_code=?", code):
                 break
-        cid = db.run("INSERT INTO courses(teacher_id, name, subject, class_name, join_code, created_at) "
-                     "VALUES(?,?,?,?,?,?)", t["id"], name, subject, klass, code, now_ms())
-        return {"id": cid, "name": name, "subject": subject, "class_name": klass,
+        cid = db.run("INSERT INTO courses(teacher_id, name, subject, class_name, end_date, join_code, created_at) "
+                     "VALUES(?,?,?,?,?,?,?)", t["id"], name, subject, klass, end_date, code, now_ms())
+        return {"id": cid, "name": name, "subject": subject, "class_name": klass, "end_date": end_date,
                 "join_code": code, "devices": 0, "session_id": None}
 
     @router.put("/api/teacher/courses/{course_id}")
     async def update_course(course_id: int, body: CourseIn, t=Depends(ctx.teacher_auth)):
         ctx.own_course(t, course_id)
-        name, subject, klass = body.clean(ctx.tr(t["lang"]))
-        db.run("UPDATE courses SET name=?, subject=?, class_name=? WHERE id=?",
-               name, subject, klass, course_id)
+        name, subject, klass, end_date = body.clean(ctx.tr(t["lang"]))
+        db.run("UPDATE courses SET name=?, subject=?, class_name=?, end_date=? WHERE id=?",
+               name, subject, klass, end_date, course_id)
         for s in live.sessions.values():  # running lesson shows the new name
             if s.course_id == course_id:
                 s.course_name = name
@@ -90,15 +102,8 @@ def build(ctx: AppContext) -> APIRouter:
         s = live.session_for_course(course_id)
         if s:
             await live.end_session(s)
-        sessions = "SELECT id FROM sessions WHERE course_id=?"
         with db.transaction():
-            db.run(f"DELETE FROM answers WHERE round_id IN "
-                   f"(SELECT id FROM rounds WHERE session_id IN ({sessions}))", course_id)
-            db.run(f"DELETE FROM rounds WHERE session_id IN ({sessions})", course_id)
-            db.run("DELETE FROM sessions WHERE course_id=?", course_id)
-            if delete_sets:
-                db.run("DELETE FROM question_sets WHERE course_id=? AND teacher_id=?", course_id, t["id"])
-            db.run("UPDATE courses SET archived=1 WHERE id=?", course_id)
+            wipe_course(db, course_id, delete_sets_of=t["id"] if delete_sets else None)
         return {"ok": True}
 
     @router.get("/api/teacher/courses/{course_id}")

@@ -191,6 +191,13 @@ Student devices that have not connected for a year are deleted too, with their
 course memberships and answers (`WISSMA_DEVICE_RETENTION_DAYS`, default 365);
 such an iPad simply registers again with a new nickname.
 
+**Course end.** A teacher gives every course an end date when creating it
+(changeable later). On the day after it, the course is deleted with its lessons
+and memberships, so the students' points in it disappear. The final leaderboard
+is saved first and stays visible to the teacher (nicknames and points only). The
+admin can set a default end per school (e.g. 31 July, every year); it is only
+the pre-filled value, the teacher may choose another date.
+
 ## Structure
 
 ```

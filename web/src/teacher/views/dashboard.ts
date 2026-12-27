@@ -4,13 +4,14 @@ import {
 } from "../../common";
 import { closeModal, copyJoinBtn, copyText, courseDialog, openModal } from "../dialogs";
 import { api, app, view } from "../state";
-import type { Course, SessionRow, SetSummary } from "../../types";
-import { newSetDialog, pagedSessions, setRows, startButton, startLesson, today } from "../ui";
+import type { Course, SessionRow, SetSummary, YearBoard } from "../../types";
+import { endingSoonHtml, newSetDialog, pagedSessions, setRows, startButton, startLesson, today } from "../ui";
 
 export async function viewDashboard(): Promise<void> {
-  const [courses, sets, archived] = await Promise.all([
+  const [courses, sets, archived, yearBoards] = await Promise.all([
     api<Course[]>("/api/teacher/courses"), api<SetSummary[]>("/api/teacher/sets"),
     api<SessionRow[]>("/api/teacher/sessions?archived=true"),
+    api<YearBoard[]>("/api/teacher/year-boards"),
   ]);
   const unassigned = sets.filter((s) => !s.course_id);
 
@@ -23,6 +24,8 @@ export async function viewDashboard(): Promise<void> {
       return `<div class="card course-card">
         <div class="row" style="flex-wrap:nowrap"><a class="course-title" href="#/course/${c.id}"><h3>${esc(c.name)}</h3></a></div>
         <div class="muted small">${t("t.n_devices", { n: c.devices })} · ${t("t.code")} <span class="code">${esc(c.join_code)}</span>${copyJoinBtn(c.join_code)}</div>
+        <div class="muted small">${t("t.course_ends_on", { date: dayLabel(c.end_date) })}</div>
+        ${endingSoonHtml(c.end_date)}
         <div class="set-pick">
           <label for="setpick-${c.id}">${t("t.question_set")}</label>
           <div class="row" style="flex-wrap:nowrap">
@@ -45,6 +48,13 @@ export async function viewDashboard(): Promise<void> {
     <div class="section-head"><h2>${t("t.unassigned_sets")}</h2></div>
     <div class="list">${setRows(unassigned)}</div>
     <p class="muted small">${t("t.unassigned_hint")}</p></section>` : ""}
+
+  ${yearBoards.length ? `<section><details><summary>${t("t.year_boards", { n: yearBoards.length })}</summary>
+    <div class="stack" style="margin-top:.6rem">${yearBoards.map((b) => `<div class="card">
+      <h3 style="margin:0">${esc(b.course_name)}</h3>
+      <div class="muted small">${t("t.course_ended_on", { date: dayLabel(b.course_end) })}</div>
+      <ol class="year-board">${b.rows.map((r) => `<li value="${r.rank}">${esc(r.emoji)} ${esc(r.nickname)} · ${t("t.year_points", { n: r.points })}</li>`).join("")}</ol>
+    </div>`).join("")}</div></details></section>` : ""}
 
   ${archived.length ? `<section><details><summary>${t("t.archived_lessons", { n: archived.length })}</summary>
     <div id="archivedSessions" style="margin-top:.6rem"></div></details></section>` : ""}

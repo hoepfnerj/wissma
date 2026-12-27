@@ -5,13 +5,14 @@ from contextlib import contextmanager
 
 # Version of SCHEMA, stored in `PRAGMA user_version`. Bump it when the schema
 # changes; there are no migrations, an older database must be deleted.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 
 SCHEMA = """
 CREATE TABLE schools(
     id INTEGER PRIMARY KEY,
     name TEXT UNIQUE NOT NULL,
     language TEXT NOT NULL,               -- UI language of the school's teachers and students
+    year_end TEXT,                        -- optional default for new courses' end date: only its day and month count (e.g. 31 July)
     created_at INTEGER NOT NULL
 );
 -- Every teacher belongs to a school; courses, question sets, lessons and
@@ -42,6 +43,7 @@ CREATE TABLE courses(
     name TEXT NOT NULL,
     subject TEXT NOT NULL DEFAULT '',     -- e.g. "Englisch"
     class_name TEXT NOT NULL DEFAULT '',  -- e.g. "7c"
+    end_date TEXT NOT NULL,               -- YYYY-MM-DD: the day after it the course is deleted
     join_code TEXT UNIQUE NOT NULL,
     archived INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
@@ -93,6 +95,17 @@ CREATE TABLE answers(
     answered_at INTEGER NOT NULL,
     PRIMARY KEY(round_id, device_id)
 );
+-- Final leaderboard of a course that has ended. Stands on its own
+-- (nicknames, no device ids) because the course and its lessons are deleted.
+CREATE TABLE year_boards(
+    id INTEGER PRIMARY KEY,
+    teacher_id INTEGER NOT NULL REFERENCES teachers(id),
+    course_name TEXT NOT NULL,
+    course_end TEXT NOT NULL,             -- YYYY-MM-DD: end date of the course
+    rows TEXT NOT NULL,                   -- JSON: [{rank, nickname, emoji, points}]
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX idx_year_boards_teacher ON year_boards(teacher_id);
 CREATE INDEX idx_teachers_school ON teachers(school_id);
 CREATE INDEX idx_enroll_device ON enrollments(device_id);
 CREATE INDEX idx_sets_course ON question_sets(course_id);

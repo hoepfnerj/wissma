@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 
 from .context import BASE, STATIC, AppContext
+from .course_end import run_due_course_ends
 from .db import DB
 from .i18n import I18n
 from .live import Live
@@ -64,6 +65,10 @@ def create_app(db_path: str | None = None, admin_token: str | None = None) -> Fa
                     await live.expire_sessions()
                 except Exception:
                     log.exception("Ending expired lessons failed")
+                try:
+                    await run_due_course_ends(db, live)
+                except Exception:
+                    log.exception("Deleting ended courses failed")
         tasks = [asyncio.create_task(daily_purge()), asyncio.create_task(expire_lessons())]
         yield
         for task in tasks:

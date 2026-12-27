@@ -6,6 +6,15 @@ export interface Teacher {
   name: string;
   school: string;
   lang: string; // language of the school
+  default_course_end: string | null; // YYYY-MM-DD: suggested end date for a new course (school default)
+}
+
+/** Final leaderboard of a course that has ended. */
+export interface YearBoard {
+  id: number;
+  course_name: string;
+  course_end: string;
+  rows: { rank: number; nickname: string; emoji: string; points: number }[];
 }
 
 export interface Course {
@@ -13,6 +22,7 @@ export interface Course {
   name: string;
   subject: string;
   class_name: string;
+  end_date: string; // YYYY-MM-DD, the day after it the course is deleted
   join_code: string;
   /** number of enrolled student devices */
   devices: number;
@@ -194,6 +204,7 @@ export interface AdminSchool {
   id: number;
   name: string;
   language: string;
+  year_end: string | null;
   created_at: number;
   teachers: number;
 }

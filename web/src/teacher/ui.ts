@@ -15,6 +15,15 @@ export function crumbs(...items: (string | [string, string])[]): string {
 
 export const today = (): string => isoDay(0);
 
+/** Warning for a course that ends within the next two weeks (else ""). */
+export function endingSoonHtml(endDate: string): string {
+  if (endDate > isoDay(14)) return "";
+  const [y, m, d] = endDate.split("-").map(Number);
+  const [ty, tm, td] = isoDay(0).split("-").map(Number);
+  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
+  return `<div class="ending-soon">⚠ ${esc(t("t.course_ending_soon", { days: Math.max(0, days), date: dayLabel(endDate) }))}</div>`;
+}
+
 export function setRows(sets: SetSummary[], { showCourse = false }: { showCourse?: boolean } = {}): string {
   if (!sets.length) return "";
   return sets.map((s) => `

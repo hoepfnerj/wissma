@@ -84,7 +84,7 @@ class AppContext:
         if not token:
             return None
         return self.db.one(
-            "SELECT t.id, t.name, t.school_id, s.name AS school, s.language AS lang, "
+            "SELECT t.id, t.name, t.school_id, s.name AS school, s.language AS lang, s.year_end, "
             "k.id AS token_id "
             "FROM teacher_tokens k JOIN teachers t ON t.id=k.teacher_id "
             "JOIN schools s ON s.id=t.school_id "

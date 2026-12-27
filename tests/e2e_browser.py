@@ -235,7 +235,8 @@ def run(cdp):
     t.wait("!!document.querySelector('#modal [name=subject]')")
     t.js("""{ const f = document.querySelector('#modal form');
       f.subject.value = 'Physik'; f.subject.dispatchEvent(new Event('input'));
-      f.class_name.value = '9a'; f.class_name.dispatchEvent(new Event('input')); }""")
+      f.class_name.value = '9a'; f.class_name.dispatchEvent(new Event('input'));
+      f.end_date.value = '2099-07-31'; }""")
     assert t.js("document.querySelector('#modal [name=name]').value") == "Physik 9a"
     t.shot("01a_new_course_dialog")
     t.click("#modal button.primary")
@@ -311,7 +312,7 @@ def run(cdp):
     assert saved["course_id"] == course["id"] and saved["lesson_date"]
 
     # copy the set to another course (9a -> 9b) via the editor dialog
-    course_b = http("POST", "/api/teacher/courses", {"name": "Physik 9b"}, token)
+    course_b = http("POST", "/api/teacher/courses", {"name": "Physik 9b", "end_date": "2099-07-31"}, token)
     t.cdp.call("Page.reload", session=t.s)
     time.sleep(0.8)
     t.click("[data-act=copy]")
@@ -325,6 +326,22 @@ def run(cdp):
     copied = http("GET", f"/api/teacher/sets/{copy_id}", token=token)
     assert copied["course_id"] == course_b["id"] and copied["title"] == "Mechanik"
     assert len(copied["questions"]) == 4
+
+    # a course ending within two weeks is flagged on the dashboard tile and on its page
+    import datetime
+    soon = http("POST", "/api/teacher/courses", {"name": "Bald weg",
+                "end_date": (datetime.date.today() + datetime.timedelta(days=5)).isoformat()}, token)
+    t.goto("/teacher#/")
+    t.wait("document.querySelectorAll('.course-card').length>=3")
+    cards = t.js("[...document.querySelectorAll('.course-card')].map(c=>[c.querySelector('h3').textContent, !!c.querySelector('.ending-soon')])")
+    assert sorted(cards) == [["Bald weg", True], ["Physik 9a", False], ["Physik 9b", False]], cards
+    t.goto(f"/teacher#/course/{soon['id']}")
+    t.wait("!!document.querySelector('.ending-soon')")
+    assert "in 5 Tagen" in t.js("document.querySelector('.ending-soon').innerText")
+    t.goto(f"/teacher#/course/{course['id']}")
+    t.wait("!!document.querySelector('#courseTabs')")
+    assert t.js("document.querySelector('.ending-soon')") is None
+    http("DELETE", f"/api/teacher/courses/{soon['id']}", token=token)  # keep later steps unchanged
 
     # course page: sets sorted by date, today's highlighted
     t.goto(f"/teacher#/course/{course['id']}")

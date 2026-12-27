@@ -77,9 +77,10 @@ $("#setup").onclick = async (e) => {
 };
 
 function renderSchools(schools: AdminSchool[]): void {
-  $("#schools").innerHTML = schools.length ? `<tr><th>${t("a.col_name")}</th><th>${t("a.col_language")}</th><th>${t("a.col_teachers")}</th><th>${t("a.col_since")}</th><th></th></tr>` +
+  $("#schools").innerHTML = schools.length ? `<tr><th>${t("a.col_name")}</th><th>${t("a.col_language")}</th><th>${t("a.col_year_end")}</th><th>${t("a.col_teachers")}</th><th>${t("a.col_since")}</th><th></th></tr>` +
     schools.map((s) => `<tr><td>${esc(s.name)}</td>
       <td><select data-school-lang="${s.id}" style="width:auto" title="${esc(t("a.school_language_title"))}">${languageOptions(s.language)}</select></td>
+      <td><input type="date" data-school-year-end="${s.id}" value="${esc(s.year_end ?? "")}" style="width:auto" title="${esc(t("a.year_end_title"))}"></td>
       <td>${s.teachers}</td>
       <td class="small">${formatDate(s.created_at)}</td>
       <td style="text-align:right"><button class="icon" data-rename="${s.id}" data-name="${esc(s.name)}">${t("a.rename")}</button>
@@ -189,6 +190,17 @@ $("#newSchool").onsubmit = async (e) => {
   renderTeachers();
 };
 $("#schools").onchange = async (e) => {
+  const dateInput = (e.target as HTMLElement).closest<HTMLInputElement>("[data-school-year-end]");
+  if (dateInput) {
+    try {
+      await call(`/api/admin/schools/${dateInput.dataset.schoolYearEnd}`, { method: "PUT", body: { year_end: dateInput.value || null } });
+      toast(t(dateInput.value ? "a.year_end_saved" : "a.year_end_removed"), "ok");
+    } catch (err) {
+      toast((err as Error).message, "error");
+      load(); // show the value that is really stored
+    }
+    return;
+  }
   const sel = (e.target as HTMLElement).closest<HTMLSelectElement>("[data-school-lang]");
   if (!sel) return;
   try {

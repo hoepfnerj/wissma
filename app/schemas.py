@@ -1,6 +1,7 @@
 """Request bodies (pydantic) and input normalisation."""
 
 from collections.abc import Callable
+from datetime import date
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -43,19 +44,28 @@ class SchoolIn(BaseModel):
     updating may send only what changes."""
     name: str | None = Field(default=None, max_length=100)
     language: str | None = Field(default=None, max_length=8)
+    # Default end date for new courses (only day and month count); "" or null removes it. Only changed when sent.
+    year_end: str | None = Field(default=None, pattern=r"^(\d{4}-\d{2}-\d{2})?$")
 
 
 class CourseIn(BaseModel):
     name: str = Field(default="", max_length=100)
     subject: str = Field(default="", max_length=60)      # Fach, e.g. "Englisch"
     class_name: str = Field(default="", max_length=20)   # Klasse, e.g. "7c"
+    end_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")  # the day after it the course is deleted
 
-    def clean(self, tr: Callable[[str], str]) -> tuple[str, str, str]:
+    def clean(self, tr: Callable[[str], str]) -> tuple[str, str, str, str]:
+        try:
+            end = date.fromisoformat(self.end_date)
+        except ValueError:
+            raise HTTPException(422, tr("err.course_end")) from None
+        if end < date.today():
+            raise HTTPException(422, tr("err.course_end_past"))
         subject, klass = self.subject.strip(), self.class_name.strip()
         name = self.name.strip() or f"{subject} {klass}".strip()
         if not name:
             raise HTTPException(422, tr("err.course_name"))
-        return name, subject, klass
+        return name, subject, klass, self.end_date
 
 
 class SetIn(BaseModel):

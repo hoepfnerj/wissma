@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 ADMIN = "admin-test-token"
+END = {"end_date": "2099-07-31"}  # every course needs an end date
 
 
 @pytest.fixture()
@@ -70,7 +71,7 @@ def test_auth_required(client):
 
 def test_student_cannot_use_teacher_socket(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     d = make_device(client, course["join_code"])
     with client.websocket_connect(f"/ws/teacher/{sid}") as ws:
@@ -81,14 +82,14 @@ def test_student_cannot_use_teacher_socket(client):
 def test_other_teacher_cannot_access(client):
     a = make_teacher(client, "A")
     b = make_teacher(client, "B")
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=a).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=a).json()
     assert client.get(f"/api/teacher/courses/{course['id']}", headers=b).status_code == 404
     assert client.post(f"/api/teacher/courses/{course['id']}/session", headers=b).status_code == 404
 
 
 def test_full_round(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "Physik 9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "Physik 9a"}, headers=th).json()
     d1 = make_device(client, course["join_code"])
     d2 = make_device(client, course["join_code"].lower())  # case-insensitive
     assert d1["nickname"] != d2["nickname"]
@@ -181,7 +182,7 @@ def test_full_round(client):
 
 def test_timer_closes_round(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect("/ws/student") as s1, \
@@ -202,7 +203,7 @@ def test_timer_closes_round(client):
 
 def test_reroll_and_remove(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     r = client.post(f"/api/teacher/courses/{course['id']}/devices/{d['id']}/reroll", headers=th)
     assert r.status_code == 200 and r.json()["nickname"]
@@ -256,7 +257,7 @@ def test_concurrent_requests_keep_auth(tmp_path):
 
 def test_close_reason_and_past_sessions(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     # running lesson is not a "past" lesson
@@ -283,8 +284,8 @@ def test_close_reason_and_past_sessions(client):
 def test_delete_teacher(client):
     a = make_teacher(client, "A")
     b = make_teacher(client, "B")
-    ca = client.post("/api/teacher/courses", json={"name": "A-Kurs"}, headers=a).json()
-    cb = client.post("/api/teacher/courses", json={"name": "B-Kurs"}, headers=b).json()
+    ca = client.post("/api/teacher/courses", json={**END, "name": "A-Kurs"}, headers=a).json()
+    cb = client.post("/api/teacher/courses", json={**END, "name": "B-Kurs"}, headers=b).json()
     d = make_device(client, ca["join_code"])
     client.post("/api/device/join", json={"id": d["id"], "secret": d["secret"], "code": cb["join_code"]})
     client.post("/api/teacher/sets", json={"title": "S", "questions": [QUESTION]}, headers=a)
@@ -315,8 +316,8 @@ def test_delete_teacher(client):
 def test_sets_per_course_with_date(client):
     from app.util import today_iso
     th = make_teacher(client)
-    c1 = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
-    c2 = client.post("/api/teacher/courses", json={"name": "10b"}, headers=th).json()
+    c1 = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
+    c2 = client.post("/api/teacher/courses", json={**END, "name": "10b"}, headers=th).json()
     mk = lambda title, cid, date: client.post("/api/teacher/sets", headers=th, json={
         "title": title, "questions": [QUESTION], "course_id": cid, "lesson_date": date}).json()["id"]
     old = mk("alt", c1["id"], "2026-01-10")
@@ -361,7 +362,7 @@ def test_sets_per_course_with_date(client):
 
 def test_reveal_shows_explanation_by_default(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect("/ws/student") as s1, \
@@ -380,8 +381,8 @@ def test_reveal_shows_explanation_by_default(client):
 
 def test_copy_set_to_other_course(client):
     th = make_teacher(client)
-    a = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
-    b = client.post("/api/teacher/courses", json={"name": "9b"}, headers=th).json()
+    a = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
+    b = client.post("/api/teacher/courses", json={**END, "name": "9b"}, headers=th).json()
     sid = client.post("/api/teacher/sets", headers=th, json={
         "title": "Optik", "questions": [QUESTION], "course_id": a["id"],
         "lesson_date": "2026-12-01"}).json()["id"]
@@ -397,15 +398,15 @@ def test_copy_set_to_other_course(client):
     assert (d["title"], d["course_id"], d["lesson_date"]) == ("Optik (Kopie)", a["id"], None)
     # foreign course is rejected
     other = make_teacher(client, "Fremd")
-    oc = client.post("/api/teacher/courses", json={"name": "x"}, headers=other).json()
+    oc = client.post("/api/teacher/courses", json={**END, "name": "x"}, headers=other).json()
     assert client.post(f"/api/teacher/sets/{sid}/copy", headers=th,
                        json={"course_id": oc["id"]}).status_code == 404
 
 
 def test_score_in_header_and_board_after_last_question(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
-    other = client.post("/api/teacher/courses", json={"name": "9b"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
+    other = client.post("/api/teacher/courses", json={**END, "name": "9b"}, headers=th).json()
     devs = [make_device(client, course["join_code"]) for _ in range(3)]
     make_device(client, other["join_code"])
 
@@ -476,7 +477,7 @@ def test_score_in_header_and_board_after_last_question(client):
 def test_delete_student_removes_points_and_report_entry(client):
     th = make_teacher(client)
     other_t = make_teacher(client, "Andere")
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d1, d2 = make_device(client, course["join_code"]), make_device(client, course["join_code"])
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect("/ws/student") as s1, \
@@ -522,12 +523,12 @@ def test_delete_student_removes_points_and_report_entry(client):
 
 def test_course_subject_and_class(client):
     th = make_teacher(client)
-    r = client.post("/api/teacher/courses", json={"subject": "Englisch", "class_name": "7c"}, headers=th)
+    r = client.post("/api/teacher/courses", json={**END, "subject": "Englisch", "class_name": "7c"}, headers=th)
     assert r.status_code == 200 and r.json()["name"] == "Englisch 7c"  # name defaults to "Fach Klasse"
     cid = r.json()["id"]
-    assert client.post("/api/teacher/courses", json={"name": " "}, headers=th).status_code == 422
+    assert client.post("/api/teacher/courses", json={**END, "name": " "}, headers=th).status_code == 422
     r = client.put(f"/api/teacher/courses/{cid}",
-                   json={"name": "Englisch 7c (bili)", "subject": "Englisch", "class_name": "7c"}, headers=th)
+                   json={**END, "name": "Englisch 7c (bili)", "subject": "Englisch", "class_name": "7c"}, headers=th)
     assert r.status_code == 200
     c = client.get(f"/api/teacher/courses/{cid}", headers=th).json()
     assert (c["name"], c["subject"], c["class_name"]) == ("Englisch 7c (bili)", "Englisch", "7c")
@@ -537,7 +538,7 @@ def test_course_subject_and_class(client):
 
 def test_teacher_toggles_leaderboard(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect("/ws/student") as s1, \
@@ -571,7 +572,7 @@ def test_teacher_toggles_leaderboard(client):
 
 def test_board_updates_when_students_join_or_leave(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d1 = make_device(client, course["join_code"])
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect("/ws/student") as s1:
@@ -586,7 +587,7 @@ def test_board_updates_when_students_join_or_leave(client):
 
 def test_pause_freezes_timer(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect("/ws/student") as s1, \
@@ -621,7 +622,7 @@ def test_pause_freezes_timer(client):
 def test_old_sessions_are_deleted_after_a_year(client):
     from app.maintenance import purge_old_sessions
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     sids = []
     for _ in range(2):
@@ -652,7 +653,7 @@ def test_old_sessions_are_deleted_after_a_year(client):
 def test_inactive_devices_are_deleted_after_a_year(client):
     from app.maintenance import purge_inactive_devices
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     old, fresh, in_lesson = (make_device(client, course["join_code"]) for _ in range(3))
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect("/ws/student") as s1, \
@@ -690,7 +691,7 @@ def test_inactive_devices_are_deleted_after_a_year(client):
 def test_csv_uses_school_time_zone(client, monkeypatch):
     import datetime
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect(f"/ws/teacher/{sid}") as tw:
         tw.send_json({"auth": th["Authorization"][7:]})
@@ -791,7 +792,7 @@ def test_language_per_school(client):
     assert client.get("/api/teacher/courses/999", headers=th_de).json()["detail"] == "Kurs nicht gefunden"
     assert client.get("/api/teacher/courses/999", headers=th_en).json()["detail"] == "Course not found"
 
-    course = client.post("/api/teacher/courses", json={"name": "Physics"}, headers=th_en).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "Physics"}, headers=th_en).json()
     # without a signed-in user the page's X-Lang decides, else the default language
     d = make_device(client)
     body = {"id": d["id"], "secret": d["secret"], "code": "ZZZZ"}
@@ -829,7 +830,7 @@ def test_language_per_school(client):
         assert recv_until(tw, lambda m: m["type"] == "error")["message"] == "Unbekannter Befehl."
     # renaming alone keeps the language; a wrong language is refused
     r = client.put(f"/api/admin/schools/{river['id']}", json={"name": "Riverside High"}, headers=h).json()
-    assert r == {"id": river["id"], "name": "Riverside High", "language": "de"}
+    assert r == {"id": river["id"], "name": "Riverside High", "language": "de", "year_end": None}
     assert client.put(f"/api/admin/schools/{river['id']}", json={"language": "fr"},
                       headers=h).status_code == 422
 
@@ -859,7 +860,7 @@ def test_pages_use_default_language_and_admin_follows_x_lang(client):
 def test_websocket_origin_size_and_rate_limits(client):
     from starlette.websockets import WebSocketDisconnect
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     auth = {"auth": {"id": d["id"], "secret": d["secret"]}}
 
@@ -896,7 +897,7 @@ def test_websocket_origin_size_and_rate_limits(client):
 
 def test_abuse_limits_per_ip(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     limits = client.app.state.limits
     d = make_device(client, course["join_code"])
 
@@ -927,7 +928,7 @@ def _join(client, d, code):
 
 def test_join_limits_per_device_course_cap_and_lock(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     code = course["join_code"]
 
     # wrong codes: the device is blocked after 10 tries, other devices are not
@@ -959,7 +960,7 @@ def test_join_limits_per_device_course_cap_and_lock(client):
 
 def test_bulk_delete_students(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     devs = [make_device(client, course["join_code"]) for _ in range(3)]
     url = f"/api/teacher/courses/{course['id']}"
     assert client.post(f"{url}/devices/delete", json={"ids": "nope"}, headers=th).status_code == 422
@@ -972,8 +973,8 @@ def test_bulk_delete_students(client):
 def test_one_lesson_per_teacher_and_idle_end(client):
     import asyncio
     th = make_teacher(client)
-    a = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
-    b = client.post("/api/teacher/courses", json={"name": "9b"}, headers=th).json()
+    a = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
+    b = client.post("/api/teacher/courses", json={**END, "name": "9b"}, headers=th).json()
     sa = client.post(f"/api/teacher/courses/{a['id']}/session", headers=th).json()["session_id"]
     assert client.post(f"/api/teacher/courses/{a['id']}/session", headers=th).json()["session_id"] == sa
     r = client.post(f"/api/teacher/courses/{b['id']}/session", headers=th)
@@ -995,7 +996,7 @@ def test_one_lesson_per_teacher_and_idle_end(client):
 
 def test_device_is_created_only_when_joining_first_course(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     code = course["join_code"]
     assert len(code) == 5 and code.isalpha() and code.isupper()  # 5 letters, no digits
     db = client.app.state.db
@@ -1028,8 +1029,8 @@ def test_setup_page_rate_limits(client):
 
 def test_students_connected_to_another_teachers_lesson(client):
     ta, tb = make_teacher(client, "Frau A"), make_teacher(client, "Herr B")
-    ca = client.post("/api/teacher/courses", json={"name": "7a"}, headers=ta).json()
-    cb = client.post("/api/teacher/courses", json={"name": "9b"}, headers=tb).json()
+    ca = client.post("/api/teacher/courses", json={**END, "name": "7a"}, headers=ta).json()
+    cb = client.post("/api/teacher/courses", json={**END, "name": "9b"}, headers=tb).json()
     d, e = make_device(client, ca["join_code"]), make_device(client, ca["join_code"])
     for dev in (d, e):
         assert _join(client, dev, cb["join_code"]).status_code == 200  # both are in both courses
@@ -1085,7 +1086,7 @@ def test_frontend_version_reaches_student_page_and_state(client):
     assert _re.fullmatch(r"[0-9a-f]{12}", version)
     assert f'<meta name="wissma-version" content="{version}">' in client.get("/").text
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     with client.websocket_connect("/ws/student") as s1:
         s1.send_json({"auth": {"id": d["id"], "secret": d["secret"]}})
@@ -1114,7 +1115,7 @@ def test_admin_sees_whether_and_when_teacher_joined(client):
 
 def test_wrong_join_codes_are_limited_over_all_addresses(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     limits = client.app.state.limits
     limits["bad_join_all"].limit = 3
     join = lambda code: client.post("/api/device/join", json={"code": code})
@@ -1177,7 +1178,7 @@ def test_admin_can_reset_all_limits(client):
 
 def test_new_name_reaches_every_leaderboard_at_once(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     a, b = make_device(client, course["join_code"]), make_device(client, course["join_code"])
     url = f"/api/teacher/courses/{course['id']}/devices/{a['id']}/reroll"
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
@@ -1201,7 +1202,7 @@ def test_new_name_reaches_every_leaderboard_at_once(client):
 
 def test_board_toggle_only_between_questions_and_visible_after_the_lesson(client):
     th = make_teacher(client)
-    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    course = client.post("/api/teacher/courses", json={**END, "name": "9a"}, headers=th).json()
     d = make_device(client, course["join_code"])
     sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
     with client.websocket_connect("/ws/student") as s1, client.websocket_connect(f"/ws/teacher/{sid}") as tw:
@@ -1222,3 +1223,96 @@ def test_board_toggle_only_between_questions_and_visible_after_the_lesson(client
         idle = recv_until(s1, lambda m: m.get("phase") == "idle")
         assert idle["board"][0]["me"] is True
         assert idle["recap"]["rank"] == 1
+
+
+
+def test_course_end_date_is_required_and_deletes_the_course(client):
+    from datetime import date, timedelta
+    h = admin(client)
+    school = make_school(client)
+    th = make_teacher(client)
+    today = date.today()
+    # the end date is required, must be a real date and not in the past
+    assert client.post("/api/teacher/courses", json={"name": "x"}, headers=th).status_code == 422
+    for bad in ("2020-01-01", "2027-02-30", "kaputt"):
+        assert client.post("/api/teacher/courses", json={"name": "x", "end_date": bad},
+                           headers=th).status_code == 422
+    # the school's date is only a suggestion (day + month, next occurrence), teachers choose freely
+    assert client.get("/api/teacher/me", headers=th).json()["default_course_end"] is None
+    assert client.put(f"/api/admin/schools/{school}", json={"year_end": "2000-07-31"},
+                      headers=h).json()["year_end"] == "2000-07-31"
+    assert client.put(f"/api/admin/schools/{school}", json={"language": "en"}, headers=h).json()["year_end"] == "2000-07-31"
+    suggestion = client.get("/api/teacher/me", headers=th).json()["default_course_end"]
+    assert suggestion[5:] == "07-31" and date.fromisoformat(suggestion) >= today
+    from app.course_end import next_occurrence
+    assert next_occurrence("2000-07-31", date(2026, 8, 1)) == "2027-07-31"
+    assert next_occurrence("2000-07-31", date(2026, 7, 31)) == "2026-07-31"
+    assert next_occurrence("2024-02-29", date(2026, 1, 1)) == "2026-02-28"
+
+    day = today + timedelta(days=3)
+    course = client.post("/api/teacher/courses", json={"name": "Englisch 9a", "end_date": day.isoformat()},
+                         headers=th).json()
+    empty = client.post("/api/teacher/courses", json={"name": "Leer", "end_date": "2099-07-31"}, headers=th).json()
+    assert course["end_date"] == day.isoformat()
+    assert client.put(f"/api/teacher/courses/{empty['id']}", json={"name": "Leer"}, headers=th).status_code == 422
+    assert client.put(f"/api/teacher/courses/{empty['id']}", json={"name": "Leer", "end_date": "2098-07-31"},
+                      headers=th).status_code == 200
+    assert {c["name"]: c["end_date"] for c in client.get("/api/teacher/courses", headers=th).json()} == {
+        "Englisch 9a": day.isoformat(), "Leer": "2098-07-31"}
+
+    d1, d2 = make_device(client, course["join_code"]), make_device(client, course["join_code"])
+    sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
+    with client.websocket_connect("/ws/student") as s1, client.websocket_connect("/ws/student") as s2, \
+            client.websocket_connect(f"/ws/teacher/{sid}") as tw:
+        s1.send_json({"auth": {"id": d1["id"], "secret": d1["secret"]}})
+        s2.send_json({"auth": {"id": d2["id"], "secret": d2["secret"]}})
+        tw.send_json({"auth": th["Authorization"][7:]})
+        recv_until(tw, lambda m: m.get("online") == 2)
+        tw.send_json({"cmd": "start", "question": QUESTION, "duration": 60})
+        for s, answer in ((s1, "Newton"), (s2, "Joule")):
+            q = recv_until(s, lambda m: m.get("phase") == "open")
+            s.send_json({"cmd": "answer", "round_id": q["round"]["id"],
+                         "option": q["round"]["options"].index(answer)})
+        recv_until(tw, lambda m: m.get("phase") == "closed")
+        tw.send_json({"cmd": "reveal"})
+        recv_until(s1, lambda m: m.get("phase") == "revealed")
+
+        # on the end date itself nothing happens, even while a lesson runs
+        assert asyncio.run(run_course_ends(client, day)) == 0
+        assert len(client.get("/api/teacher/courses", headers=th).json()) == 2
+
+        # the day after: the running lesson ends, the leaderboard is saved, the course is gone
+        assert asyncio.run(run_course_ends(client, day + timedelta(days=1))) == 1
+        recv_until(tw, lambda m: m.get("type") == "ended")
+        idle = recv_until(s1, lambda m: m.get("phase") == "idle" and m["courses"] == [])
+        assert "board" not in idle  # the last lesson's leaderboard is gone from the waiting screen
+
+    assert [c["name"] for c in client.get("/api/teacher/courses", headers=th).json()] == ["Leer"]
+    assert client.get(f"/api/teacher/sessions/{sid}/report", headers=th).status_code == 404
+    boards = client.get("/api/teacher/year-boards", headers=th).json()
+    assert [(b["course_name"], b["course_end"]) for b in boards] == [("Englisch 9a", day.isoformat())]
+    assert [(r["rank"], r["nickname"], r["points"]) for r in boards[0]["rows"]] == [
+        (1, d1["nickname"], 1), (2, d2["nickname"], 0)]
+    assert "device" not in str(boards)
+    other = make_teacher(client, "Herr Anders", school="Andere Schule")
+    assert client.get("/api/teacher/year-boards", headers=other).json() == []
+
+    # the iPads keep their identity and start at 0 in a new course with the same name
+    new = client.post("/api/teacher/courses", json={"name": "Englisch 9a", "end_date": "2099-07-31"},
+                      headers=th).json()
+    assert client.post("/api/device/join", json={"id": d1["id"], "secret": d1["secret"],
+                                                 "code": new["join_code"]}).status_code == 200
+    client.post(f"/api/teacher/courses/{new['id']}/session", headers=th)
+    with client.websocket_connect("/ws/student") as s1:
+        s1.send_json({"auth": {"id": d1["id"], "secret": d1["secret"]}})
+        assert recv_until(s1, lambda m: m.get("phase") == "lobby")["score"] == 0
+    # removing the school default; deleting the teacher deletes the saved leaderboards
+    assert client.put(f"/api/admin/schools/{school}", json={"year_end": None}, headers=h).json()["year_end"] is None
+    tid = client.get("/api/admin/teachers", headers=h).json()[0]["id"]
+    assert client.delete(f"/api/admin/teachers/{tid}", headers=h).status_code == 200
+
+
+async def run_course_ends(client, today):
+    from app.course_end import run_due_course_ends
+    app = client.app
+    return await run_due_course_ends(app.state.db, app.state.live, today)

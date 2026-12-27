@@ -3,7 +3,7 @@ import {
   $, $$, COPY_ICON, esc, t, toast,
 } from "../common";
 import { aiPrompt } from "../qformat";
-import { modal } from "./state";
+import { app, modal } from "./state";
 
 export function openModal(html: string): HTMLElement {
   modal.innerHTML = `<div class="card stack">${html}</div>`;
@@ -16,8 +16,13 @@ export function closeModal(): void {
 }
 modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
 
+const localIsoDay = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 /** Body of a course create / edit request. */
-export interface CourseBody { subject: string; class_name: string; name: string }
+export interface CourseBody { subject: string; class_name: string; name: string; end_date: string }
 
 /** Create / edit a course: subject, class and an optional display name
  *  (defaults to "Fach Klasse"). Resolves to the body for the API or null. */
@@ -38,10 +43,13 @@ export function courseDialog(
         <div><label>${t("t.course_name")} <span class="muted small">${t("t.optional")}</span></label>
           <input name="name" value="${esc(c.name || "")}" maxlength="100"></div>
         <p class="muted small" style="margin:0">${t("t.course_prompt_hint")}</p>
+        <div><label>${t("t.course_end")}</label>
+          <input name="end_date" type="date" required min="${localIsoDay()}" value="${esc(c.end_date || app.me?.default_course_end || "")}">
+          <p class="muted small" style="margin:.2rem 0 0">${t("t.course_end_hint")}</p></div>
         <div class="row end"><button type="button" data-x>${t("cancel")}</button>
           <button class="primary">${esc(ok)}</button></div></form>`);
     // named form controls (form.subject etc. are typed as `any` by the DOM lib)
-    const f = $<HTMLFormElement>("form", box) as HTMLFormElement & Record<"subject" | "class_name" | "name", HTMLInputElement>;
+    const f = $<HTMLFormElement>("form", box) as HTMLFormElement & Record<"subject" | "class_name" | "name" | "end_date", HTMLInputElement>;
     const auto = () => `${f.subject.value.trim()} ${f.class_name.value.trim()}`.trim();
     // The name follows subject + class until the teacher types an own name.
     let follow = !c.name || c.name === `${c.subject || ""} ${c.class_name || ""}`.trim();
@@ -54,8 +62,9 @@ export function courseDialog(
     f.onsubmit = (e) => {
       e.preventDefault();
       const body = { subject: f.subject.value.trim(), class_name: f.class_name.value.trim(),
-        name: f.name.value.trim() || auto() };
+        name: f.name.value.trim() || auto(), end_date: f.end_date.value };
       if (!body.name) { toast(t("t.course_name_missing"), "error"); return; }
+      if (!body.end_date) { toast(t("t.course_end_missing"), "error"); return; }
       closeModal();
       resolve(body);
     };

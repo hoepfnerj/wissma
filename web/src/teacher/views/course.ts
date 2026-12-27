@@ -5,7 +5,7 @@ import {
 import { confirmDeleteCourse, confirmDeleteStudent, confirmDeleteStudents, confirmRenameStudent, copyJoinBtn, copyText, courseDialog } from "../dialogs";
 import { api, app, view } from "../state";
 import type { Course, CourseDetail, CourseDevice, SessionRow, SetSummary } from "../../types";
-import { crumbs, newSetDialog, pagedSessions, setRows, startButton, startLesson } from "../ui";
+import { crumbs, endingSoonHtml, newSetDialog, pagedSessions, setRows, startButton, startLesson } from "../ui";
 
 function devicesHtml(devices: CourseDevice[], selected: Set<string>): string {
   if (!devices.length) return `<p class="muted">${t("t.no_devices_joined")}</p>`;
@@ -37,6 +37,8 @@ export async function viewCourse(id: number): Promise<void> {
       ${startButton(live || c)}
       <button data-act="rename">${t("t.edit")}</button>
       <button class="danger" data-act="delete">${t("t.delete_course")}</button></div>
+
+    ${endingSoonHtml(c.end_date)}
 
     <div class="tabs" id="courseTabs">
       <button data-tab="sets">${t("t.sets")}</button>

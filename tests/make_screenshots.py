@@ -51,7 +51,8 @@ def one_language(cdp, lang):
     teacher = adm("POST", "/api/admin/teachers", {"name": c["teacher"], "school_id": school["id"]})
     token = e2e.http("POST", "/api/teacher/claim", {"code": teacher["setup"]["code"], "label": "docs"})["token"]
     course = e2e.http("POST", "/api/teacher/courses",
-                      {"name": f"{c['subject']} {c['klass']}", "subject": c["subject"], "class_name": c["klass"]}, token)
+                      {"name": f"{c['subject']} {c['klass']}", "subject": c["subject"], "class_name": c["klass"],
+                       "end_date": "2099-07-31"}, token)
     e2e.http("POST", "/api/teacher/sets", {"title": c["set"], "course_id": course["id"],
                                            "lesson_date": time.strftime("%Y-%m-%d"),
                                            "questions": [c["q"], c["q2"]]}, token)
