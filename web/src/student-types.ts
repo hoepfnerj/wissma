@@ -52,7 +52,7 @@ export interface StudentState {
   school?: string;
   score?: number;
   board?: BoardRow[];
-  recap?: { id: number; points: number; total: number }; // idle, right after a lesson ended
+  recap?: { id: number; points: number; total: number; rank?: number | null; rank_before?: number | null }; // idle, right after a lesson ended
   has_rounds?: boolean;       // lobby
   remaining_ms?: number;      // open
   duration_ms?: number;       // open

@@ -171,3 +171,9 @@ body { min-height: 100vh; min-height: 100dvh; user-select: none; -webkit-user-se
 .new-here-note { margin: .6rem 0 0; font-size: .9em; }
 /* start page: room between the install button and the join button */
 .center [data-act=install] { margin-top: .6rem; margin-bottom: .8rem; }
+
+/* leaderboard movement in the lesson summary */
+.rank-move { font-weight: 700; margin: .4rem 0 0; }
+.rank-move.up { color: var(--ok); }
+.rank-move.down { color: var(--bad); }
+.rank-move.same { color: var(--muted); }

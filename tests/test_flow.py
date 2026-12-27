@@ -424,6 +424,8 @@ def test_score_in_header_and_board_after_last_question(client):
         tw.send_json({"cmd": "reveal"})
         return [recv_until(s, lambda m: m.get("phase") == "revealed") for s in socks]
 
+    recaps = []  # per lesson: the idle states the devices get when it ends
+
     def session(answer_rounds):
         sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
         socks = [client.websocket_connect("/ws/student") for _ in devs]
@@ -437,6 +439,7 @@ def test_score_in_header_and_board_after_last_question(client):
                 out = [play(socks, tw, *r) for r in answer_rounds]
                 tw.send_json({"cmd": "end"})
                 recv_until(tw, lambda m: m.get("type") == "ended")
+                recaps.append([recv_until(s, lambda m: m.get("phase") == "idle") for s in socks])
             return out
         finally:
             for s in socks:
@@ -460,6 +463,14 @@ def test_score_in_header_and_board_after_last_question(client):
     assert len(board) == 3  # other course's student not listed
     assert "dev" not in board[0] and "id" not in board[0]  # device ids never reach students
     assert [nick[x["nickname"]] for x in r2[1]["board"] if x["me"]] == [1]
+    # first lesson of the course: nobody had points before -> no "moved up/down"
+    assert all(x["recap"]["rank_before"] is None for x in recaps[0])
+    assert [x["recap"]["rank"] for x in recaps[0]] == [1, 2, 2]
+
+    # lesson 3: d1 and d2 answer both questions right, d0 wrong -> d0 drops 1st -> 3rd, d1/d2 rise 2nd -> 1st
+    session([(["Joule", "Newton", "Newton"],), (["Joule", "Newton", "Newton"], True, True)])
+    moves = {i: (x["recap"]["rank_before"], x["recap"]["rank"], x["recap"]["points"]) for i, x in enumerate(recaps[2])}
+    assert moves == {0: (1, 3, 0), 1: (2, 1, 2), 2: (2, 1, 2)}
 
 
 def test_delete_student_removes_points_and_report_entry(client):

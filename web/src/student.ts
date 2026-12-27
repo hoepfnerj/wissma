@@ -146,7 +146,7 @@ function render(): void {
       recapTimer = setTimeout(dismissRecap, RECAP_MS);
     }
     app.classList.remove("has-board");
-    app.innerHTML = renderRecap(recap.points, recap.total);
+    app.innerHTML = renderRecap(recap.points, recap.total, recap.rank, recap.rank_before);
     return;
   }
   const fn: () => string = ({ idle: renderIdle, lobby: renderLobby, open: renderRound,
@@ -161,13 +161,22 @@ function render(): void {
   }
 }
 
-function renderRecap(points: number, total: number): string {
+/** Moved up / down / stayed in the course leaderboard compared with before the lesson. */
+function rankMoveHtml(rank?: number | null, before?: number | null): string {
+  if (!rank || !before) return "";
+  const diff = before - rank; // positive: climbed
+  const [key, cls] = diff > 0 ? ["s.recap_up", "up"] : diff < 0 ? ["s.recap_down", "down"] : ["s.recap_same", "same"];
+  return `<p class="rank-move ${cls}">${t(key, { rank, n: Math.abs(diff) })}</p>`;
+}
+
+function renderRecap(points: number, total: number, rank?: number | null, before?: number | null): string {
   return `${header()}<div class="center recap">
     <div class="avatar">🏁</div>
     <h1>${t("s.recap_title")}</h1>
     <p class="muted">${t("s.recap_points")}</p>
     <div class="recap-points">${points}</div>
     <p class="muted">${t("s.recap_of", { total })}</p>
+    ${rankMoveHtml(rank, before)}
     <button class="primary" data-act="recap-ok" style="margin-top:1rem">${t("s.recap_ok")}</button>
   </div>`;
 }

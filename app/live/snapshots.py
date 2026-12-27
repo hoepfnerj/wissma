@@ -68,6 +68,17 @@ class Snapshots:
         s.board_cache = rows
         return rows
 
+    @staticmethod
+    def rank_map(points: dict[str, int], enrolled: dict[str, dict]) -> dict[str, int]:
+        """Rank per device (ties share a rank), same ordering as the leaderboard."""
+        order = sorted(enrolled, key=lambda d: (-points.get(d, 0), enrolled[d]["nickname"].lower()))
+        ranks, rank, prev = {}, 0, None
+        for i, d in enumerate(order):
+            if points.get(d, 0) != prev:
+                rank, prev = i + 1, points.get(d, 0)
+            ranks[d] = rank
+        return ranks
+
     # ------------------------------------------------------------ snapshots
     def device_language(self, dev: str) -> str:
         """Language of a device that is not in a lesson: the school of the
@@ -93,10 +104,20 @@ class Snapshots:
         s.scores_cache = None  # make sure the final standings are used
         s.board_cache = None
         rows = self.board(s) if s.show_board else None
+        # Did the student move up or down? Compare with the standings before this lesson
+        # (not meaningful in a course's first lesson: nobody had points yet). Only with a visible board.
+        after = {r["dev"]: r["rank"] for r in rows} if rows else {}
+        before: dict[str, int] = {}
+        if rows:
+            total = self.session_scores(s)
+            earlier = {d: total.get(d, 0) - lesson.get(d, 0) for d in s.enrolled}
+            if any(v > 0 for v in earlier.values()):
+                before = self.rank_map(earlier, s.enrolled)
         ended = now_ms()
         for dev in s.enrolled:
             self.recaps[dev] = {"session_id": s.id, "ended_at": ended, "rows": rows,
-                                "points": lesson.get(dev, 0), "total": len(revealed)}
+                                "points": lesson.get(dev, 0), "total": len(revealed),
+                                "rank": after.get(dev), "rank_before": before.get(dev)}
 
     def student_state(self, dev: str) -> dict:
         st = self._student_state(dev)
@@ -108,7 +129,8 @@ class Snapshots:
             cur = self.session_for_device(dev)
             if cur is None or cur.id != recap["session_id"]:
                 st["recap"] = {"id": recap["session_id"], "points": recap["points"],
-                               "total": recap["total"]}
+                               "total": recap["total"], "rank": recap["rank"],
+                               "rank_before": recap["rank_before"]}
         return st
 
     def _student_state(self, dev: str) -> dict:
