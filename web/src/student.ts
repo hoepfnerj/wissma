@@ -1,4 +1,5 @@
 import type { BoardRow, PendingAnswer, StudentDevice, StudentMessage, StudentState } from "./student-types";
+import { installReady, isIOS, isStandalone, onInstallChange, triggerInstall } from "./install";
 import { $, ApiError, LETTERS, LiveSocket, WakeLock, api, applyLang, esc, formatTime, multiline, restoreLang, t, toast } from "./common";
 
 const DEVICE_KEY = "wissma.device";
@@ -24,10 +25,6 @@ function loadDevice(): StudentDevice | null {
   try { return JSON.parse(localStorage.getItem(DEVICE_KEY) as string); } catch { return null; }
 }
 
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const isStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
-  || matchMedia("(display-mode: standalone)").matches;
 
 function joinCodeFromUrl(): string | null {
   const m = location.pathname.match(/^\/(?:join|j)\/([A-Za-z0-9]{3,8})$/);
@@ -136,6 +133,7 @@ function header(): string {
 function render(): void {
   clearInterval(ticker);
   if (!state) return;
+  landing = false;
   const recap = state.phase === "idle" && state.recap && state.recap.id !== recapDone ? state.recap : null;
   if (recap) {
     if (recapShown !== recap.id) {
@@ -313,6 +311,10 @@ app.addEventListener("click", (e) => {
     return;
   }
   if (target.closest("[data-act=recap-ok]")) { dismissRecap(); return; }
+  if (target.closest("[data-act=install]")) {
+    void triggerInstall().then((prompted) => { if (!prompted) renderInstallHint(null); });
+    return;
+  }
   if (target.closest("[data-act=join]")) openJoinDialog();
 });
 
@@ -339,7 +341,8 @@ function closeModal(): void {
   modal.innerHTML = "";
 }
 
-function renderInstallHint(code: string): void {
+function renderInstallHint(code: string | null): void {
+  landing = false;
   app.innerHTML = `<div class="center install">
     <div class="avatar">📲</div>
     <h1>${t("s.install_title")}</h1>
@@ -349,10 +352,12 @@ function renderInstallHint(code: string): void {
       <li>${t("s.install_2_html")}</li>
       <li>${t("s.install_3_html")}</li>
     </ol>
-    <p class="muted">${t("s.install_code")} <span class="code">${esc(code)}</span></p>
-    <button class="ghost" id="inBrowser">${t("s.in_browser")}</button>
+    <p class="muted">${t("s.install_already")}</p>
+    ${code ? `<p class="muted">${t("s.install_code")} <span class="code">${esc(code)}</span></p>` : ""}
+    <button class="ghost" id="inBrowser">${t(code ? "s.in_browser" : "s.back")}</button>
   </div>`;
   $("#inBrowser").onclick = () => {
+    if (!code) { renderLanding(); return; } // opened from the start page: just go back
     sessionStorage.setItem("wissma.inBrowser", "1");
     start();
   };
@@ -375,13 +380,22 @@ async function start(): Promise<void> {
 /** Start page of an iPad that has not joined any course yet: no name, no icon. */
 function renderLanding(): void {
   state = null;
+  landing = true;
   app.classList.remove("has-board");
+  // Install button: Android/Chrome can install with one tap (browser prompt); iOS Safari only
+  // allows "Share -> Add to Home Screen", so the button shows the steps. Not in the installed app.
+  const install = installReady()
+    ? `<button class="ghost" data-act="install" style="margin-top:.5rem">${t("s.install_btn")}</button>` : "";
   app.innerHTML = `<div class="center">
     <div class="avatar">👋</div>
     <h1>wissma</h1>
     <p class="muted">${t("s.join_hint")}</p>
     <button class="primary big" data-act="join">${t("s.join_btn")}</button>
+    ${install}
   </div>`;
 }
+
+let landing = false; // the start page without identity is on screen
+onInstallChange(() => { if (landing) renderLanding(); });
 
 start();

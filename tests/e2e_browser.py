@@ -654,6 +654,21 @@ def run(cdp):
     ios.cdp.call("Page.reload", session=ios.s)
     ios.wait("document.body.innerText.includes('Add to Home Screen')")
     no_german(ios, "ios hint")
+    # start page of an iPad without identity: install button shows the steps, "Back" returns
+    ios.goto("/")
+    ios.wait("!!document.querySelector('[data-act=install]')")
+    assert ios.js("localStorage.getItem('wissma.device')") is None  # nothing was created
+    ios.click("[data-act=install]")
+    ios.wait("document.body.innerText.includes('Zum Home-Bildschirm')")  # default language: no school known yet
+    ios.click("#inBrowser")
+    ios.wait("!!document.querySelector('[data-act=join]')")
+    # teachers get the same offer in the app bar (iOS: steps in a dialog)
+    ios.goto("/teacher")
+    ios.wait("!document.querySelector('#installBtn').classList.contains('hidden')")
+    ios.click("#installBtn")
+    ios.wait("document.querySelector('#modal').innerText.includes('Zum Home-Bildschirm')")
+    ios.click("#modal [data-x]")
+    assert ios.js("document.querySelector('#modal').classList.contains('hidden')") is True
 
     if cdp.errors:
         print("\n".join(cdp.errors))
