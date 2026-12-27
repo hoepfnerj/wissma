@@ -20,7 +20,7 @@ function devicesHtml(devices: CourseDevice[], selected: Set<string>): string {
       <td>${d.points}</td>
       <td style="text-align:right"><button class="icon" data-recovery="${esc(d.id)}" title="${esc(t("t.recovery_title_btn"))}">${t("t.recovery_btn")}</button>
       <button class="icon" data-reroll="${esc(d.id)}" title="${esc(t("t.new_name_title"))}">${t("t.new_name")}</button>
-      <button class="icon danger" data-remove="${esc(d.id)}" data-name="${esc(d.nickname)}">${t("delete")}</button></td></tr>`).join("")}
+      <button class="icon danger" data-remove="${esc(d.id)}" data-name="${esc(d.nickname)}">${t("remove")}</button></td></tr>`).join("")}
     </table>`;
 }
 
