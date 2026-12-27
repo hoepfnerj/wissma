@@ -226,6 +226,7 @@ export async function viewSet(id: string | number): Promise<void> {
   // Subject and grade come from the set's course; topic, count and extras are asked.
   $("[data-act=prompt]", view).onclick = () => aiDialog(
     courses.find((c: Course) => c.id === courseId), courseId,
+    title.trim() === t("t.untitled") ? "" : title.trim(), // the set's title is the default topic
     () => { if (mode !== "text") setMode("text", false); },
     (generated) => {
       // Drafts from the server's AI: append to the set (replacing the empty placeholder question).

@@ -158,7 +158,7 @@ WISSMA_MISTRAL_API_KEY=     # optional, siehe „KI-Fragengenerierung“
 
 **KI-Fragengenerierung (optional).** Mit einem [Mistral](https://console.mistral.ai)-API-Key
 (der kostenlose Tarif reicht für ein paar Quizze am Tag) in `WISSMA_MISTRAL_API_KEY` bekommt der
-Dialog „Mit KI generieren“ im Fragen-Editor einen Button „Jetzt generieren“: Der Server holt bei
+Dialog „Mit KI generieren“ im Fragen-Editor einen Button „Fragen direkt generieren“: Der Server holt bei
 Mistral (Modell `WISSMA_MISTRAL_MODEL`, Standard `mistral-small-latest`) Fragenentwürfe und hängt sie
 an die Sammlung an; die Lehrkraft prüft sie. Gesendet werden nur Thema, Fach, Klassenstufe und die
 Zusatzwünsche, nie Schülerdaten. Limits: 20 Anfragen pro Lehrkraft und 200 insgesamt pro Stunde.

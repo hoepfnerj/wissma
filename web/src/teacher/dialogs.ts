@@ -187,6 +187,7 @@ document.addEventListener("click", (e) => {
 export function aiDialog(
   course: { subject?: string; class_name?: string } | null | undefined,
   courseId: number | null,
+  defaultTopic: string,
   onCreated: () => void,
   onGenerated: (questions: ApiQuestion[]) => void,
 ): void {
@@ -195,7 +196,7 @@ export function aiDialog(
     ${label ? `<p class="muted" style="margin:0"><strong>${esc(label)}</strong></p>` : ""}
     <form class="stack">
       <div><label>${t("t.ai_topic")}</label>
-        <input name="topic" maxlength="200" placeholder="${esc(t("t.ai_topic_placeholder"))}" autocomplete="off" required></div>
+        <input name="topic" maxlength="200" value="${esc(defaultTopic)}" placeholder="${esc(t("t.ai_topic_placeholder"))}" autocomplete="off" required></div>
       <div><label>${t("t.ai_count")}</label>
         <input name="count" type="number" min="1" max="30" value="5" style="width:6rem"></div>
       <div><label>${t("t.ai_extra")} <span class="muted small">${t("t.optional")}</span></label>
@@ -206,6 +207,7 @@ export function aiDialog(
         <button class="${app.me?.ai ? "" : "primary"}">${t("t.ai_create")}</button></div></form>`);
   const f = $<HTMLFormElement>("form", box) as HTMLFormElement & Record<"topic" | "count" | "extra", HTMLInputElement>;
   f.topic.focus();
+  f.topic.select(); // pre-filled with the set's title: typing replaces it
   $("[data-x]", box).onclick = closeModal;
   const readCount = () => Math.min(30, Math.max(1, Math.round(Number(f.count.value)) || 5));
   $("[data-gen]", box).onclick = async (ev) => {
