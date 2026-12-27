@@ -65,7 +65,7 @@ personenbezogenen Daten.
 * Ein Kurs hat ein Fach (z.B. „Englisch“) und eine Klasse (z.B. „7c“); der
   Name lautet standardmäßig „Englisch 7c“ und kann geändert werden. Fach und
   Jahrgangsstufe (führende Zahl der Klasse, „7c“ → 7) werden als [FACH] und
-  [STUFE] in den KI-Prompt eingesetzt; das Thema wird im Dialog „Prompt für Fragen“ abgefragt.
+  [STUFE] in den KI-Prompt eingesetzt; das Thema wird im Dialog „Mit KI generieren“ abgefragt.
 * Fragensammlungen gehören zu einem Kurs und haben ein optionales Datum der
   Stunde. Sie sind nach Datum sortiert; die heutige Fragensammlung ist hervorgehoben.
 * Beim Starten einer Stunde ist die heutige Fragensammlung des Kurses
@@ -88,7 +88,7 @@ personenbezogenen Daten.
   - Watt
   > 1 N = 1 kg·m/s²
   ```
-* **Prompt für Fragen** fragt nach Thema, Anzahl und weiteren Wünschen und
+* **Mit KI generieren** fragt nach Thema, Anzahl und weiteren Wünschen und
   erstellt einen Prompt für ChatGPT & Co., der genau dieses Format liefert.
 
 ### Sprache
@@ -158,7 +158,7 @@ WISSMA_MISTRAL_API_KEY=     # optional, siehe „KI-Fragengenerierung“
 
 **KI-Fragengenerierung (optional).** Mit einem [Mistral](https://console.mistral.ai)-API-Key
 (der kostenlose Tarif reicht für ein paar Quizze am Tag) in `WISSMA_MISTRAL_API_KEY` bekommt der
-Dialog „Prompt für Fragen“ im Fragen-Editor einen Button „Jetzt generieren“: Der Server holt bei
+Dialog „Mit KI generieren“ im Fragen-Editor einen Button „Jetzt generieren“: Der Server holt bei
 Mistral (Modell `WISSMA_MISTRAL_MODEL`, Standard `mistral-small-latest`) Fragenentwürfe und hängt sie
 an die Sammlung an; die Lehrkraft prüft sie. Gesendet werden nur Thema, Fach, Klassenstufe und die
 Zusatzwünsche, nie Schülerdaten. Limits: 20 Anfragen pro Lehrkraft und 200 insgesamt pro Stunde.

@@ -61,7 +61,7 @@ store, no personal data.
 * A course has a subject (e.g. "English") and a class (e.g. "7c"); the name
   defaults to "English 7c" and can be changed. Subject and grade (leading
   number of the class, "7c" → 7) are filled into the AI prompt;
-  the topic is asked in the "Prompt for questions" dialog.
+  the topic is asked in the "Generate with AI" dialog.
 * Question sets belong to a course and have an optional lesson date. They are
   sorted by date; today's set is highlighted.
 * Starting a lesson preselects today's set of that course (else the last used
@@ -82,7 +82,7 @@ store, no personal data.
   - Watt
   > 1 N = 1 kg·m/s²
   ```
-* **Prompt for questions** asks for topic, number of questions and extra
+* **Generate with AI** asks for topic, number of questions and extra
   wishes and builds a prompt for ChatGPT & co. that returns exactly this format.
 
 ### Language
@@ -150,7 +150,7 @@ WISSMA_MISTRAL_API_KEY=     # optional, see "AI question generation"
 
 **AI question generation (optional).** With a [Mistral](https://console.mistral.ai) API key
 (the free tier is enough for a few quizzes a day) in `WISSMA_MISTRAL_API_KEY`, the
-question editor's "Prompt for questions" dialog gets a "Generate now" button: the server asks
+question editor's "Generate with AI" dialog gets a "Generate now" button: the server asks
 Mistral for draft questions (model `WISSMA_MISTRAL_MODEL`, default `mistral-small-latest`) and
 appends them to the set for the teacher to review. Only topic, subject, grade and the
 teacher's extra instructions are sent, never student data. Limits: 20 requests per teacher
