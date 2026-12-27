@@ -33,6 +33,7 @@ body { min-height: 100vh; min-height: 100dvh; user-select: none; -webkit-user-se
   align-items: center; justify-content: center; text-align: center; gap: .4rem;
 }
 .avatar { font-size: 5rem; line-height: 1; }
+.app-icon { width: 96px; height: 96px; border-radius: 22%; }
 .center h1 { font-size: 2rem; margin: .3rem 0 0; }
 
 .waiting {

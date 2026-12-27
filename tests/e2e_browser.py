@@ -512,6 +512,10 @@ def run(cdp):
     t.shot("14_live_quick_mark")
     t.click("[data-reveal]")
     studs[0].wait("document.body.innerText.includes('Richtig')")
+    # regression: a question previewed in the list must not cover the result of a spontaneous
+    # round (it hid the reveal button)
+    t.click("[data-qi='0']")
+    t.wait("document.querySelector('#current').classList.contains('not-started-card')")
 
     # student chip in the live view: menu with "Neuer Name" / "Aus Kurs entfernen …" (cancelled here)
     t.js("document.querySelector('#devSummary').closest('details') && (document.querySelector('#devSummary').closest('details').open = true)")
@@ -527,6 +531,8 @@ def run(cdp):
     t.click("#chips [data-dev]")
     t.wait("!!document.querySelector('#modal [data-c=delete]')")
     t.click("#modal [data-c=delete]")
+    assert t.js("document.querySelector('#current').classList.contains('not-started-card')") is False
+    t.wait("document.querySelector('#current [data-reveal]') !== null")
     t.wait("document.querySelector('#modal').innerText.includes('Punkte in diesem Kurs werden gelöscht')")
     t.shot("14b_live_delete_student")
     t.click("#modal [data-x]")
@@ -663,7 +669,7 @@ def run(cdp):
     studs[0].wait("document.body.innerText.includes('Correct!')")
     studs[1].wait("document.body.innerText.includes('Sorry, wrong')")
     # true/false: the answer is named ("True"), not as a letter that does not exist on the buttons
-    assert "answer is True" in studs[1].js("document.querySelector('.result').innerText"), studs[1].js("document.querySelector('.result').innerText")
+    assert "answer is 'True'" in studs[1].js("document.querySelector('.result').innerText"), studs[1].js("document.querySelector('.result').innerText")
     t.click("[data-act=end]")
     t.click("#modal [data-ok]")
     t.wait("location.hash.startsWith('#/report/') && document.body.innerText.includes('Answers per device')")

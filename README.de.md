@@ -24,13 +24,13 @@ personenbezogenen Daten.
 | Wer | Einmalige Einrichtung | Jede Stunde |
 |---|---|---|
 | Admin | Schule, dann Lehrkraft auf `/admin` anlegen → Einrichtungs-Link/-Code weitergeben | – |
-| Lehrkraft | Einrichtungs-Link auf den eigenen Geräten öffnen. Kurs anlegen → zeigt den Beitritts-Code, z.B. `K7P4` | Übersicht → **▶ Stunde starten** |
-| Schüler/in | `<host>/join/K7P4` in Safari öffnen → Teilen → *Zum Home-Bildschirm* → Symbol öffnen. Bekommt automatisch einen lustigen Nickname | wissma-Symbol öffnen – die Frage erscheint von selbst |
+| Lehrkraft | Einrichtungs-Link auf den eigenen Geräten öffnen. Kurs anlegen → zeigt den Beitritts-Code, z.B. `KTPHM` | Übersicht → **▶ Stunde starten** |
+| Schüler/in | `<host>/join/KTPHM` in Safari öffnen → Teilen → *Zum Home-Bildschirm* → Symbol öffnen. Bekommt automatisch einen lustigen Nickname | wissma-Symbol öffnen – die Frage erscheint von selbst |
 
 * Ein Gerät kann in mehreren Kursen sein (verschiedene Lehrkräfte/Fächer).
   Schon installiert? In der App: **+ Kurs beitreten** → Code.
 * Vorbereitete Fragen werden pro Gerät gemischt; Schnellfragen (A–D,
-  Wahr/Falsch) behalten die Reihenfolge, weil die Frage an der Tafel steht.
+  Richtig/Falsch) behalten die Reihenfolge, weil die Frage an der Tafel steht.
 * Eine Runde endet, wenn die Zeit abgelaufen ist, alle verbundenen Geräte
   geantwortet haben oder die Lehrkraft sie beendet. **Nächste Frage ▶**
   funktioniert auch während einer laufenden Runde (schaltet alle iPads zur
@@ -97,7 +97,7 @@ Die Anwendung gibt es auf **Deutsch** (Standard) und **Englisch**.
   (Auswahl in der Schulliste und beim Anlegen einer Schule). Sie gilt für die
   Seiten der Lehrkräfte und Schüler dieser Schule, Fehlermeldungen, den
   CSV-Export (Deutsch: `;` und Dezimalkomma, Englisch: `,` und Dezimalpunkt),
-  den KI-Prompt und die Wahr/Falsch-Schnellfrage. Lehrkräfte und Schüler
+  den KI-Prompt und die Richtig/Falsch-Schnellfrage. Lehrkräfte und Schüler
   wechseln beim Öffnen der Seite; eine laufende Stunde folgt sofort. Ein
   Schüler-iPad nutzt die Sprache der Schule der laufenden Stunde, sonst die
   des zuletzt beigetretenen Kurses (ohne Kurs: Deutsch).

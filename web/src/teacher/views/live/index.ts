@@ -89,7 +89,12 @@ export async function viewLive(sessionId: string): Promise<void> {
       const cmd = el.dataset.cmd;
       L.send(cmd === "extend" ? { cmd, seconds: 30 } : { cmd });
     }],
-    ["[data-quick]", (el) => L.send({ cmd: "start", quick: el.dataset.quick, duration: L.duration })],
+    ["[data-quick]", (el) => {
+      // A previewed set question must not cover the spontaneous round's result later.
+      L.picked = null;
+      renderQList(L);
+      L.send({ cmd: "start", quick: el.dataset.quick, duration: L.duration });
+    }],
     ["[data-show-next]", () => pick(upcoming(L))],
     ["[data-next]", () => {
       const i = upcoming(L);

@@ -215,7 +215,7 @@ function renderLobby(): string {
 }
 
 /** How an answer is named in texts: the letter (A, B, ...) – but for true/false the buttons show
- *  the words, so there the word ("Wahr"/"Falsch") is used instead of a letter nobody sees. */
+ *  the words, so there the word ("Richtig"/"Falsch") is used instead of a letter nobody sees. */
 function answerName(r: { kind: string; options: string[] }, i: number): string {
   return r.kind === "tf" ? esc(r.options[i]) : LETTERS[i];
 }
@@ -227,7 +227,7 @@ function renderRound(): string {
   const quick = r.kind !== "set";
   const text = r.text
     ? `<div class="q-text">${multiline(r.text)}</div>`
-    : `<div class="q-text board">${t("s.board_question")}</div>`;
+    : `<div class="q-text board">${t(r.kind === "tf" ? "s.board_question_tf" : "s.board_question")}</div>`;
 
   const options = r.options.map((label: string, i: number) => {
     const cls = [`opt`, `c${i}`];
@@ -407,7 +407,7 @@ function renderLanding(): void {
   const install = canInstall ? `<button class="primary big" data-act="install">${t("s.install_btn")}</button>` : "";
   const steps = t(canInstall ? "s.new_steps_install_html" : "s.new_steps_html");
   app.innerHTML = `<div class="center">
-    <div class="avatar">👋</div>
+    <img class="app-icon" src="/static/icons/icon-192.png" alt="" width="96" height="96">
     <h1>wissma</h1>
     ${install}
     <button class="${canInstall ? "big" : "primary big"}" data-act="join">${t("s.join_btn")}</button>
