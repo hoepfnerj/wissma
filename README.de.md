@@ -160,6 +160,9 @@ docker compose exec wissma cat data/admin_token.txt  # das Admin-Token
 ```
 
 Dann `https://wissma.example.de/admin` öffnen. Caddy holt und erneuert das Zertifikat selbst.
+Das Admin-Token wird beim ersten Start zufällig erzeugt und in `data/admin_token.txt` (im Volume) gespeichert;
+das `cat` oben funktioniert nur, wenn du `WISSMA_ADMIN_TOKEN` nicht selbst gesetzt hast. Sonst ist dieser Wert
+(mindestens 16 Zeichen, aus deiner `.env`) das Token. Halte es geheim: Es öffnet die gesamte Verwaltung.
 **`WISSMA_PORT=127.0.0.1:8000` auf einem öffentlichen Server nicht weglassen**: sonst bleibt die App direkt
 auf Port 8000 erreichbar und umgeht Caddy (Docker veröffentlicht Ports an der Host-Firewall, z. B. ufw, vorbei).
 
