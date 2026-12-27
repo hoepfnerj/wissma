@@ -393,11 +393,10 @@ class Live(Snapshots):
             await (self.push_all(s) if s.show_board else self.push_teachers(s))
         await self.push_device(dev)
 
-    async def device_removed(self, dev: str, course_id: int):
-        s = self.session_for_course(course_id)
-        if s:
-            s.excluded.discard(dev)
-        if s and dev in s.enrolled:
+    async def _forget_device(self, s: Session, dev: str):
+        """Take a student out of a running lesson (its data is already deleted in the DB)."""
+        s.excluded.discard(dev)
+        if dev in s.enrolled:
             del s.enrolled[dev]
             for r in s.rounds:  # answers are deleted in the DB as well
                 r.answers.pop(dev, None)
@@ -406,4 +405,21 @@ class Live(Snapshots):
             if s.phase == "open" and self._all_answered(s):
                 await self.close_round(s, reason="all")
             await (self.push_all(s) if s.show_board else self.push_teachers(s))
+
+    async def device_removed(self, dev: str, course_id: int):
+        s = self.session_for_course(course_id)
+        if s:
+            await self._forget_device(s, dev)
         await self.push_device(dev)
+
+    async def device_deleted(self, dev: str):
+        """The whole device was deleted (admin): out of every running lesson, and its iPads are
+        told they are unknown, which sends them back to the start page."""
+        for s in list(self.sessions.values()):
+            await self._forget_device(s, dev)
+        for ws in list(self.students.pop(dev, ())):
+            await self._send(ws, {"type": "error", "code": "auth"})
+            try:
+                await ws.close(4001)
+            except Exception:
+                pass  # already closed

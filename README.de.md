@@ -212,7 +212,10 @@ Punkte aus gelöschten Stunden verschwinden ebenfalls aus der Rangliste.
 Schülergeräte, die sich ein Jahr lang nicht verbunden haben, werden samt
 Kurszugehörigkeiten und Antworten gelöscht (`WISSMA_DEVICE_RETENTION_DAYS`,
 Standard 365); ein solches iPad meldet sich einfach neu an und bekommt einen
-neuen Nickname.
+neuen Nickname. Auf der Admin-Seite listet der Tab **Schüler** alle Schüler-iPads mit
+Erstellungsdatum, letzter Aktivität und Punkten (alle Kurse zusammen); ausgewählte Schüler
+lassen sich dort gesammelt löschen (auch während sie verbunden sind: sie werden aus der laufenden
+Stunde entfernt und zurückgesetzt).
 
 **Kursende.** Beim Anlegen eines Kurses gibt die Lehrkraft ein Enddatum an
 (später änderbar). Am Tag danach wird der Kurs samt Stunden und Mitgliedschaften

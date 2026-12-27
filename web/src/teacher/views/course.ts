@@ -13,10 +13,11 @@ function devicesHtml(devices: CourseDevice[], selected: Set<string>): string {
   return `<div class="row" style="margin-bottom:.5rem">
       <button class="danger" data-bulk-delete ${selected.size ? "" : "hidden"}>${t("t.delete_selected", { count: selected.size })}</button></div>
     <table>
-    <tr><th style="width:2rem"><input type="checkbox" data-sel-all title="${esc(t("t.select_all"))}" ${all ? "checked" : ""}></th><th>${t("t.col_name")}</th><th>${t("t.col_joined")}</th><th>${t("t.col_last_seen")}</th><th></th></tr>
+    <tr><th style="width:2rem"><input type="checkbox" data-sel-all title="${esc(t("t.select_all"))}" ${all ? "checked" : ""}></th><th>${t("t.col_name")}</th><th>${t("t.col_joined")}</th><th>${t("t.col_last_seen")}</th><th>${t("t.col_points")}</th><th></th></tr>
     ${devices.map((d) => `<tr data-row="${esc(d.id)}"><td><input type="checkbox" data-sel="${esc(d.id)}" ${selected.has(d.id) ? "checked" : ""}></td><td data-name-cell>${esc(d.emoji)} ${esc(d.nickname)}</td>
       <td class="small muted">${formatDate(d.joined_at)}</td>
       <td class="small muted">${d.last_seen ? formatDate(d.last_seen) : "–"}</td>
+      <td>${d.points}</td>
       <td style="text-align:right"><button class="icon" data-reroll="${esc(d.id)}" title="${esc(t("t.new_name_title"))}">${t("t.new_name")}</button>
       <button class="icon danger" data-remove="${esc(d.id)}" data-name="${esc(d.nickname)}">${t("delete")}</button></td></tr>`).join("")}
     </table>`;

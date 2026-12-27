@@ -47,9 +47,6 @@ th { font-size: .8rem; color: var(--muted); font-weight: 600; }
 .editor-top { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
 .title-input { font-size: 1.4rem; font-weight: 700; border-color: transparent; background: transparent; padding-left: .3rem; }
 .title-input:hover { border-color: var(--line); }
-.tabs { display: inline-flex; background: #e8ecf6; border-radius: 10px; padding: 3px; }
-.tabs button { background: transparent; min-height: 36px; padding: .35rem .9rem; }
-.tabs button.active { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
 .save-state { font-size: .85rem; color: var(--muted); }
 .save-state.err { color: var(--bad); }
 

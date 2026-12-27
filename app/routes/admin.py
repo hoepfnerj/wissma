@@ -1,12 +1,14 @@
 """Admin API: schools and teacher accounts."""
 
+import json
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..context import AppContext
 from ..i18n import LANGUAGES
-from ..schemas import SchoolIn, TeacherIn
+from ..maintenance import DEVICE_RETENTION_DAYS, delete_devices
+from ..schemas import DeleteStudentsIn, SchoolIn, TeacherIn
 from ..util import now_ms
 
 
@@ -169,5 +171,37 @@ def build(ctx: AppContext) -> APIRouter:
             db.run("DELETE FROM setup_codes WHERE teacher_id=?", teacher_id)
             db.run("DELETE FROM teachers WHERE id=?", teacher_id)
         return {"ok": True}
+
+    # ------------------------------------------------------------ students
+    @router.get("/api/admin/students", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_students():
+        """All student devices with creation date and last activity (last connection; for an
+        iPad that never connected: its registration), the schools of their courses and
+        whether they are connected right now."""
+        rows = db.q("SELECT d.id, d.nickname, d.emoji, d.created_at, "
+                    "COALESCE(d.last_seen, d.created_at) AS last_active, "
+                    "(SELECT COUNT(*) FROM enrollments e WHERE e.device_id=d.id) AS courses, "
+                    # same rule as the leaderboard: a correct answer in a revealed round is 1 point
+                    "(SELECT COUNT(*) FROM answers a JOIN rounds r ON r.id=a.round_id "
+                    "WHERE a.device_id=d.id AND r.revealed_at IS NOT NULL "
+                    "AND json_extract(r.question, '$.correct') = a.option_idx) AS points, "
+                    "(SELECT json_group_array(n) FROM (SELECT DISTINCT sc.name AS n FROM enrollments e "
+                    "JOIN courses c ON c.id=e.course_id JOIN teachers t ON t.id=c.teacher_id "
+                    "JOIN schools sc ON sc.id=t.school_id WHERE e.device_id=d.id ORDER BY sc.name)) AS schools "
+                    "FROM devices d ORDER BY last_active, d.nickname")
+        for r in rows:
+            r["schools"] = json.loads(r["schools"])
+            r["online"] = bool(live.students.get(r["id"]))
+        return {"retention_days": DEVICE_RETENTION_DAYS, "students": rows}
+
+    @router.post("/api/admin/students/delete", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_delete_students(body: DeleteStudentsIn):
+        """Delete student devices for good, with their answers and points. Students in a running
+        lesson are removed from it and sent back to the start page; an iPad that comes back
+        registers again with a new nickname. Unknown ids are ignored."""
+        deleted = delete_devices(db, body.ids)
+        for dev in deleted:
+            await live.device_deleted(dev)
+        return {"ok": True, "deleted": len(deleted)}
 
     return router

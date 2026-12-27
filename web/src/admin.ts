@@ -1,5 +1,5 @@
 import { $, $$, ApiError, COPY_ICON, LANG, LANGUAGE_NAMES, api, applyLang, esc, formatDate, restoreLang, t, toast } from "./common";
-import type { AdminSchool, AdminTeacher, SetupCode } from "./types";
+import type { AdminSchool, AdminStudent, AdminTeacher, SetupCode } from "./types";
 
 // The language of this page is chosen on the page itself (and remembered in
 // the browser); it has nothing to do with the languages of the schools.
@@ -134,6 +134,7 @@ async function load(): Promise<void> {
     renderSchools(schools);
     teachers = rows;
     renderTeachers();
+    showTab(sessionStorage.getItem("wissma.admin.tab") === "students" ? "students" : "main");
   } catch (err) {
     const e = err as ApiError;
     if (e.status === 401) {
@@ -228,6 +229,101 @@ $("#schools").onclick = async (e) => {
     load();
   }
 };
+// ---------------------------------------------------------------- students tab
+type SortKey = "nickname" | "schools" | "courses" | "points" | "created_at" | "last_active";
+let students: AdminStudent[] = [];
+let retentionDays = 365;
+const selected = new Set<string>();
+let sort: { key: SortKey; dir: 1 | -1 } = { key: "last_active", dir: 1 }; // longest inactive first: the ones to clean up
+const DELETE_CHUNK = 2000; // the server accepts this many ids per request
+
+function visibleStudents(): AdminStudent[] {
+  const q = $<HTMLInputElement>("#studentSearch").value.trim().toLowerCase();
+  const rows = q ? students.filter((s) => s.nickname.toLowerCase().includes(q) || s.schools.some((n) => n.toLowerCase().includes(q))) : [...students];
+  const value = (s: AdminStudent): string | number => (sort.key === "schools" ? s.schools.join(", ").toLowerCase()
+    : sort.key === "nickname" ? s.nickname.toLowerCase() : s[sort.key]);
+  return rows.sort((x, y) => (value(x) < value(y) ? -sort.dir : value(x) > value(y) ? sort.dir : x.nickname.localeCompare(y.nickname)));
+}
+
+function renderStudents(): void {
+  const rows = visibleStudents();
+  const th = (key: SortKey, label: string): string =>
+    `<th><a href="#" data-sort="${key}" style="color:inherit;text-decoration:none">${label}${sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</a></th>`;
+  const all = rows.length > 0 && rows.every((s) => selected.has(s.id));
+  $("#studentCount").textContent = t("a.student_count", { shown: rows.length, total: students.length });
+  $("#students").innerHTML = students.length ? `<tr><th style="width:2rem"><input type="checkbox" data-sel-all title="${esc(t("a.select_all"))}" ${all ? "checked" : ""}></th>
+      ${th("nickname", t("a.col_nickname"))}${th("schools", t("a.col_schools"))}${th("courses", t("a.col_courses"))}${th("points", t("a.col_points"))}${th("created_at", t("a.col_created"))}${th("last_active", t("a.col_last_activity"))}</tr>` +
+    (rows.length ? rows.map((s) => `<tr>
+      <td><input type="checkbox" data-sel="${esc(s.id)}" ${selected.has(s.id) ? "checked" : ""}></td>
+      <td>${esc(s.emoji)} ${esc(s.nickname)}${s.online ? ` <span title="${esc(t("a.online"))}" style="color:var(--ok)">●</span>` : ""}</td>
+      <td class="small">${s.schools.length ? esc(s.schools.join(", ")) : "–"}</td><td>${s.courses}</td><td>${s.points}</td>
+      <td class="small">${formatDate(s.created_at)}</td><td class="small">${formatDate(s.last_active)}</td></tr>`).join("")
+      : `<tr><td colspan="7" class="muted">${t("a.no_match")}</td></tr>`)
+    : `<tr><td class="muted">${t("a.no_students")}</td></tr>`;
+  const btn = $("#deleteStudents");
+  btn.classList.toggle("hidden", selected.size === 0);
+  btn.textContent = t("a.delete_selected", { n: selected.size });
+}
+
+async function loadStudents(): Promise<void> {
+  try {
+    const res = await call<{ retention_days: number; students: AdminStudent[] }>("/api/admin/students");
+    students = res.students;
+    retentionDays = res.retention_days;
+    for (const id of [...selected]) if (!students.some((s) => s.id === id)) selected.delete(id);
+    $("#studentsHint").textContent = t("a.students_hint", { days: retentionDays });
+    renderStudents();
+  } catch (err) {
+    toast((err as Error).message, "error");
+  }
+}
+
+function showTab(tab: string): void {
+  $$("#adminTabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  $("#tabMain").classList.toggle("hidden", tab !== "main");
+  $("#tabStudents").classList.toggle("hidden", tab !== "students");
+  sessionStorage.setItem("wissma.admin.tab", tab);
+  if (tab === "students") loadStudents();
+}
+$("#adminTabs").onclick = (e) => {
+  const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]")?.dataset.tab;
+  if (tab) showTab(tab);
+};
+$("#studentSearch").oninput = renderStudents;
+$("#students").onclick = (e) => {
+  const link = (e.target as HTMLElement).closest<HTMLElement>("[data-sort]");
+  if (!link) return;
+  e.preventDefault();
+  const key = link.dataset.sort as SortKey;
+  sort = { key, dir: sort.key === key ? (-sort.dir as 1 | -1) : 1 };
+  renderStudents();
+};
+$("#students").onchange = (e) => {
+  const box = e.target as HTMLInputElement;
+  if (box.dataset.selAll !== undefined) {
+    for (const s of visibleStudents()) box.checked ? selected.add(s.id) : selected.delete(s.id);
+  } else if (box.dataset.sel) {
+    box.checked ? selected.add(box.dataset.sel) : selected.delete(box.dataset.sel);
+  } else return;
+  renderStudents();
+};
+$("#deleteStudents").onclick = async () => {
+  const ids = [...selected];
+  if (!ids.length || await ask(t("a.delete_students_confirm", { n: ids.length }), { danger: true, ok: t("delete") }) === null) return;
+  try {
+    let deleted = 0;
+    for (let i = 0; i < ids.length; i += DELETE_CHUNK) {
+      const res = await call<{ deleted: number }>("/api/admin/students/delete", { method: "POST", body: { ids: ids.slice(i, i + DELETE_CHUNK) } });
+      deleted += res.deleted;
+    }
+    selected.clear();
+    toast(t("a.students_deleted", { n: deleted }), "ok");
+  } catch (err) {
+    toast((err as Error).message, "error");
+  }
+  loadStudents();
+};
+
 $("#teachers").onclick = async (e) => {
   const target = e.target as HTMLElement;
   const c = target.closest<HTMLElement>("[data-code]");

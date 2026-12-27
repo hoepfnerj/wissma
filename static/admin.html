@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
   <link rel="stylesheet" href="/static/common.css">
   <style>
-    main { max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
     table { width: 100%; border-collapse: collapse; }
     td, th { padding: .5rem; border-bottom: 1px solid var(--line); text-align: left; }
     th { font-size: .8rem; color: var(--muted); }
@@ -28,6 +28,11 @@
     <form id="loginForm" class="row"><input name="t" type="password" style="flex:1" required><button class="primary" data-i18n="a.login"></button></form>
   </div>
   <div id="main" class="stack hidden">
+    <div class="tabs" id="adminTabs" style="align-self:flex-start">
+      <button data-tab="main" class="active" data-i18n="a.tab_main"></button>
+      <button data-tab="students" data-i18n="a.tab_students"></button>
+    </div>
+    <div id="tabMain" class="stack">
     <section class="card stack">
       <h2 style="margin:0" data-i18n="a.schools"></h2>
       <form id="newSchool" class="row">
@@ -52,6 +57,19 @@
       <p class="muted small" data-i18n="a.limits_hint" style="margin:0"></p>
       <div><button id="resetLimits" data-i18n="a.limits_reset"></button></div>
     </section>
+    </div>
+    <div id="tabStudents" class="stack hidden">
+      <section class="card stack">
+        <h2 style="margin:0" data-i18n="a.students"></h2>
+        <p class="muted small" id="studentsHint" style="margin:0"></p>
+        <div class="row">
+          <input id="studentSearch" type="search" autocomplete="off" data-i18n-placeholder="a.student_search" style="flex:1" maxlength="100">
+          <button id="deleteStudents" class="danger hidden"></button>
+        </div>
+        <div class="muted small" id="studentCount"></div>
+        <table id="students"></table>
+      </section>
+    </div>
     <p class="row"><button id="logout" class="ghost small" data-i18n="a.logout"></button></p>
   </div>
   <p class="muted small" id="version" style="margin-top:2rem"><span data-i18n="a.version"></span> <code>{{VERSION}}</code></p>

@@ -114,6 +114,9 @@ def build(ctx: AppContext) -> APIRouter:
         c["devices"] = db.q("SELECT d.id, d.nickname, d.emoji, d.last_seen, e.joined_at "
                             "FROM enrollments e JOIN devices d ON d.id=e.device_id "
                             "WHERE e.course_id=? ORDER BY d.nickname", course_id)
+        points = live.scores(course_id)  # same numbers as the leaderboard
+        for d in c["devices"]:
+            d["points"] = points.get(d["id"], 0)
         return c
 
     @router.delete("/api/teacher/courses/{course_id}/devices/{device_id}")

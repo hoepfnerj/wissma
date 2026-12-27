@@ -204,7 +204,10 @@ Past lessons (rounds, answers) are deleted automatically after one year
 earned in deleted lessons disappear from the leaderboard as well.
 Student devices that have not connected for a year are deleted too, with their
 course memberships and answers (`WISSMA_DEVICE_RETENTION_DAYS`, default 365);
-such an iPad simply registers again with a new nickname.
+such an iPad simply registers again with a new nickname. On the admin page, the
+**Students** tab lists all student iPads with creation date, last activity and points
+(all courses together); selected students can be deleted there at once (also while
+connected: they are removed from the running lesson and reset).
 
 **Course end.** A teacher gives every course an end date when creating it
 (changeable later). On the day after it, the course is deleted with its lessons

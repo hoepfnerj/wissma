@@ -55,6 +55,23 @@ def purge_old_sessions(db: DB, days: int = RETENTION_DAYS) -> int:
     return n
 
 
+def delete_devices(db: DB, ids: Collection[str]) -> list[str]:
+    """Delete student devices completely: enrollments, answers (and so their points) and their
+    entries in past rounds. Unknown ids are ignored; returns the ids that existed. A running
+    lesson has to be told separately (`Live.device_deleted`)."""
+    with db.transaction():
+        existing = [d for d in dict.fromkeys(ids) if db.one("SELECT 1 FROM devices WHERE id=?", d)]
+        for dev in existing:
+            db.run("DELETE FROM answers WHERE device_id=?", dev)
+            db.run("DELETE FROM enrollments WHERE device_id=?", dev)
+            for r in db.q("SELECT id, participants FROM rounds WHERE participants LIKE ?",
+                          f"%{dev}%"):
+                parts = [d for d in json.loads(r["participants"]) if d != dev]
+                db.run("UPDATE rounds SET participants=? WHERE id=?", json.dumps(parts), r["id"])
+            db.run("DELETE FROM devices WHERE id=?", dev)
+    return existing
+
+
 def purge_inactive_devices(db: DB, days: int = DEVICE_RETENTION_DAYS,
                            keep: Collection[str] = ()) -> int:
     """Delete student devices that have not connected for more than `days`
@@ -68,14 +85,6 @@ def purge_inactive_devices(db: DB, days: int = DEVICE_RETENTION_DAYS,
         if r["id"] not in keep]
     if not ids:
         return 0
-    with db.transaction():
-        for dev in ids:
-            db.run("DELETE FROM answers WHERE device_id=?", dev)
-            db.run("DELETE FROM enrollments WHERE device_id=?", dev)
-            for r in db.q("SELECT id, participants FROM rounds WHERE participants LIKE ?",
-                          f"%{dev}%"):
-                parts = [d for d in json.loads(r["participants"]) if d != dev]
-                db.run("UPDATE rounds SET participants=? WHERE id=?", json.dumps(parts), r["id"])
-            db.run("DELETE FROM devices WHERE id=?", dev)
+    delete_devices(db, ids)
     log.info("%d device(s) inactive for more than %d days deleted", len(ids), days)
     return len(ids)

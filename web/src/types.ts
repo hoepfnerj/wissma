@@ -37,6 +37,7 @@ export interface CourseDevice {
   emoji: string;
   last_seen: number | null;
   joined_at: number;
+  points: number; // in this course
 }
 
 export interface CourseDetail extends Omit<Course, "devices" | "session_id"> {
@@ -221,6 +222,19 @@ export interface AdminTeacher {
   courses: number;
   joined_at: number | null;   // first time a device was set up with the setup code
   last_active: number | null; // last time a teacher device used the app
+}
+
+/** A student device in the admin's student list. */
+export interface AdminStudent {
+  id: string;
+  nickname: string;
+  emoji: string;
+  created_at: number;
+  last_active: number;  // last connection; registration if it never connected
+  courses: number;
+  schools: string[];
+  online: boolean;
+  points: number;       // correct answers in revealed rounds, all courses together
 }
 
 export interface SetupCode {
