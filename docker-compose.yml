@@ -1,7 +1,8 @@
-# Local / LAN test:      docker compose up -d --build
-#                        -> http://localhost:8000  (iPads: http://<PC-IP>:8000)
-# Server with HTTPS:     set WISSMA_DOMAIN and WISSMA_PORT=127.0.0.1:8000 in .env
-#                        (so the app is reachable ONLY through Caddy), then
+# Local test:            docker compose up -d --build
+#                        -> http://localhost:8000  (published on 127.0.0.1 only by default)
+# LAN test with iPads:   set WISSMA_BIND=0.0.0.0:8000 in .env -> http://<PC-IP>:8000
+# Server with HTTPS:     set WISSMA_DOMAIN in .env (the app stays on 127.0.0.1, so it is
+#                        reachable ONLY through Caddy), then
 #                        docker compose --profile https up -d --build
 # Docker keeps container logs forever by default. Rotate them: at most 3 x 10 MB per
 # container (the logs contain client IP addresses, so don't keep them longer than needed).
@@ -35,7 +36,7 @@ services:
     volumes:
       - wissma-data:/app/data
     ports:
-      - "${WISSMA_PORT:-8000}:8000"
+      - "${WISSMA_BIND:-127.0.0.1:8000}:8000"
 
   # HTTPS reverse proxy (Let's Encrypt). Needs a public domain pointing to the server
   # and ports 80/443 open. Only started with: --profile https

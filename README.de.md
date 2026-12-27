@@ -80,7 +80,7 @@ von außen sollten nur 22, 80 und 443 erreichbar sein.
 git clone <repo> /opt/wissma && cd /opt/wissma       # liefert docker-compose.yml und deploy/Caddyfile.docker
 cat > .env <<'EOF'
 WISSMA_DOMAIN=wissma.example.de
-WISSMA_PORT=127.0.0.1:8000                           # die App ist NUR über Caddy erreichbar
+WISSMA_BIND=127.0.0.1:8000                           # die App ist NUR über Caddy erreichbar
 WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest         # fertiges Image; weglassen, um auf dem Server zu bauen
 EOF
 docker compose pull                                  # entfällt beim Bauen auf dem Server
@@ -92,8 +92,9 @@ Dann `https://wissma.example.de/admin` öffnen. Caddy holt und erneuert das Zert
 Das Admin-Token wird beim ersten Start zufällig erzeugt und in `data/admin_token.txt` (im Volume) gespeichert;
 das `cat` oben funktioniert nur, wenn du `WISSMA_ADMIN_TOKEN` nicht selbst gesetzt hast. Sonst ist dieser Wert
 (mindestens 16 Zeichen, aus deiner `.env`) das Token. Halte es geheim: Es öffnet die gesamte Verwaltung.
-**`WISSMA_PORT=127.0.0.1:8000` auf einem öffentlichen Server nicht weglassen**: sonst bleibt die App direkt
-auf Port 8000 erreichbar und umgeht Caddy (Docker veröffentlicht Ports an der Host-Firewall, z. B. ufw, vorbei).
+**`WISSMA_BIND` auf einem öffentlichen Server nie auf `0.0.0.0:8000` setzen**: sonst ist die App direkt auf
+Port 8000 erreichbar und umgeht Caddy (Docker veröffentlicht Ports an der Host-Firewall, z. B. ufw, vorbei).
+Der Standard `127.0.0.1:8000` ist die sichere Einstellung.
 
 Das fertige Image wird bei jedem Push auf `main` für amd64 und arm64 gebaut
 (`.github/workflows/docker.yml`, GitHub Container Registry).
@@ -104,13 +105,15 @@ Alle Einstellungen stehen in der `.env`-Datei neben der `docker-compose.yml`:
 
 ```ini
 WISSMA_DOMAIN=wissma.example.de
-WISSMA_PORT=127.0.0.1:8000   # für einen schnellen Test ohne HTTPS: 8000 (siehe unten)
+WISSMA_BIND=127.0.0.1:8000   # Standard; 0.0.0.0:8000 für einen LAN-Test ohne HTTPS (siehe unten)
 WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest
 WISSMA_TZ=Europe/Berlin
 WISSMA_ADMIN_TOKEN=          # festes Admin-Token statt des generierten
 WISSMA_MISTRAL_API_KEY=      # optional, siehe „KI-Fragengenerierung“
 WISSMA_METRICS_TOKEN=        # optional, aktiviert /metrics für Prometheus (siehe „Überwachung“)
 ```
+
+`WISSMA_BIND` ist standardmäßig `127.0.0.1:8000`, die App ist also nur über Caddy erreichbar. Für einen schnellen Test ohne HTTPS auf einem lokalen Rechner `WISSMA_BIND=0.0.0.0:8000` setzen und `http://<Server>:8000` öffnen. Auf einem öffentlichen Server nicht verwenden.
 
 **KI-Fragengenerierung (optional).** Mit einem [Mistral](https://console.mistral.ai)-API-Key
 (ein bezahltes Konto mit Guthaben; ein Quiz kostet einen Bruchteil eines Cents) in `WISSMA_MISTRAL_API_KEY` bekommt der
@@ -142,7 +145,7 @@ aussehen, ein weiterer Grund, an `127.0.0.1` zu binden.
 * Ein Neustart des Servers beendet laufende Stunden; alle bis dahin gegebenen Antworten bleiben erhalten.
 * Nur **einen** uvicorn-Worker betreiben (der Live-Zustand liegt im Speicher); das Image tut das bereits.
 * **Schneller Test ohne HTTPS** (z. B. auf einem PC im Schulnetz): `docker compose up -d --build` startet die App
-  unter `http://localhost:8000` (iPads: `http://<pc-ip>:8000`); „Zum Home-Bildschirm“ als eigenständige App und
+  unter `http://localhost:8000` (für iPads `WISSMA_BIND=0.0.0.0:8000` in der `.env` setzen, dann `http://<pc-ip>:8000`); „Zum Home-Bildschirm“ als eigenständige App und
   die Zwischenablage brauchen HTTPS, für den echten Betrieb also einen Server nutzen.
 * Ohne Compose: `docker run -d --name wissma --restart unless-stopped -p 127.0.0.1:8000:8000 -v wissma-data:/app/data ghcr.io/hoepfnerj/wissma:latest`
   (einen eigenen Reverse-Proxy mit WebSocket-Unterstützung davorsetzen).

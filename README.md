@@ -78,7 +78,7 @@ outside only 22, 80 and 443 should be reachable.
 git clone <repo> /opt/wissma && cd /opt/wissma       # provides docker-compose.yml and deploy/Caddyfile.docker
 cat > .env <<'EOF'
 WISSMA_DOMAIN=wissma.example.de
-WISSMA_PORT=127.0.0.1:8000                           # the app is reachable ONLY through Caddy
+WISSMA_BIND=127.0.0.1:8000                           # the app is reachable ONLY through Caddy
 WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest         # prebuilt image; leave out to build on the server
 EOF
 docker compose pull                                  # skip when building on the server
@@ -90,8 +90,9 @@ Then open `https://wissma.example.de/admin`. Caddy gets and renews the certifica
 The admin token is generated randomly on the first start and stored in `data/admin_token.txt` (in the
 volume); the `cat` above only works if you did not set `WISSMA_ADMIN_TOKEN` yourself, in which case that value
 (at least 16 characters, from your `.env`) is the token. Keep it secret: it opens the whole administration.
-**Do not leave out `WISSMA_PORT=127.0.0.1:8000`** on a public server: otherwise the app stays reachable
-directly on port 8000 and bypasses Caddy (Docker publishes ports past the host firewall, e.g. ufw).
+**Never set `WISSMA_BIND` to `0.0.0.0:8000`** on a public server: the app would be reachable directly on
+port 8000 and bypass Caddy (Docker publishes ports past the host firewall, e.g. ufw). The default
+`127.0.0.1:8000` is the safe setting.
 
 The published image is built for amd64 and arm64 on every push to `main`
 (`.github/workflows/docker.yml`, GitHub Container Registry).
@@ -102,13 +103,15 @@ All settings go into the `.env` file next to `docker-compose.yml`:
 
 ```ini
 WISSMA_DOMAIN=wissma.example.de
-WISSMA_PORT=127.0.0.1:8000   # for a quick test without HTTPS: 8000 (see below)
+WISSMA_BIND=127.0.0.1:8000   # default; 0.0.0.0:8000 for a LAN test without HTTPS (see below)
 WISSMA_IMAGE=ghcr.io/hoepfnerj/wissma:latest
 WISSMA_TZ=Europe/Berlin
 WISSMA_ADMIN_TOKEN=          # fixed admin token instead of the generated one
 WISSMA_MISTRAL_API_KEY=      # optional, see "AI question generation"
 WISSMA_METRICS_TOKEN=        # optional, enables /metrics for Prometheus (see "Monitoring")
 ```
+
+`WISSMA_BIND` defaults to `127.0.0.1:8000`, so the app is only reachable through Caddy. For a quick test without HTTPS on a local machine, set `WISSMA_BIND=0.0.0.0:8000` and open `http://<server>:8000`. Do not use this on a public server.
 
 **AI question generation (optional).** With a [Mistral](https://console.mistral.ai) API key
 (a paid account with credits; a quiz costs a fraction of a cent) in `WISSMA_MISTRAL_API_KEY`, the
@@ -140,7 +143,7 @@ connections look private, which is another reason to bind to `127.0.0.1`.
 * A server restart ends running lessons; all answers given so far are kept.
 * Run **one** uvicorn worker only (live state is in memory); the image already does.
 * **Quick test without HTTPS** (e.g. on a PC in the school network): `docker compose up -d --build` starts the
-  app on `http://localhost:8000` (iPads: `http://<pc-ip>:8000`); "Add to Home Screen" as a standalone app and the
+  app on `http://localhost:8000` (for iPads set `WISSMA_BIND=0.0.0.0:8000` in `.env`, then `http://<pc-ip>:8000`); "Add to Home Screen" as a standalone app and the
   clipboard need HTTPS, so use a server for the real thing.
 * Without Compose: `docker run -d --name wissma --restart unless-stopped -p 127.0.0.1:8000:8000 -v wissma-data:/app/data ghcr.io/hoepfnerj/wissma:latest`
   (bring your own reverse proxy with WebSocket support).
