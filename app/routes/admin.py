@@ -80,6 +80,14 @@ def build(ctx: AppContext) -> APIRouter:
         db.run("DELETE FROM schools WHERE id=?", school_id)
         return {"ok": True}
 
+    @router.post("/api/admin/reset-limits", dependencies=[Depends(ctx.admin_auth)])
+    async def admin_reset_limits():
+        """Lift all blocks at once (wrong codes / tokens, new devices): e.g. a class that was
+        locked out behind one school address. The counters live in memory only."""
+        for limiter in ctx.limits.values():
+            limiter.reset()
+        return {"ok": True}
+
     # ------------------------------------------------------------ teachers
     @router.get("/api/admin/teachers", dependencies=[Depends(ctx.admin_auth)])
     async def admin_teachers():

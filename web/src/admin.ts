@@ -151,6 +151,14 @@ $("#loginForm").onsubmit = (e) => {
   sessionStorage.setItem("wissma.admin", token as string);
   load();
 };
+$("#resetLimits").onclick = async () => {
+  try {
+    await call("/api/admin/reset-limits", { method: "POST" });
+    toast(t("a.limits_reset_done"), "ok");
+  } catch (err) {
+    toast((err as Error).message, "error");
+  }
+};
 $("#logout").onclick = () => { sessionStorage.removeItem("wissma.admin"); location.reload(); };
 $("#newTeacher").onsubmit = async (e) => {
   e.preventDefault();

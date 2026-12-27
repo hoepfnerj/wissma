@@ -48,8 +48,9 @@ class AppContext:
             "claim_try": SlidingLimiter(15, 600),    # attempts per IP per 10 min
             "bad_claim": SlidingLimiter(5, 3600),    # wrong setup codes per IP per hour
             "bad_claim_all": SlidingLimiter(30, 3600),  # wrong setup codes overall per hour
-            # Admin token: only failures count; while a limit is full even the right token is
-            # refused until the hour is over (the admin can wait or restart the server).
+            # Admin token: only failures count. After 5 wrong tokens an address is locked for the
+            # hour. The overall cap only refuses addresses that sent wrong tokens themselves, so a
+            # distributed attacker cannot lock the real admin (on a clean address) out.
             "bad_admin": SlidingLimiter(5, 3600),       # wrong tokens per IP per hour
             "bad_admin_all": SlidingLimiter(30, 3600),  # wrong tokens overall per hour
         }
@@ -98,7 +99,7 @@ class AppContext:
 
     async def admin_auth(self, request: Request, authorization: str = Header(default="")) -> None:
         self.limit_check("bad_admin", request)
-        if self.limits["bad_admin_all"].blocked("*"):
+        if self.limits["bad_admin_all"].blocked("*") and self.limits["bad_admin"].count(self.client_ip(request)):
             raise HTTPException(429, self.t("err.too_many", self.request_lang(request)),
                                 headers={"Retry-After": "600"})
         # bytes: compare_digest raises TypeError for non-ASCII str (-> 500)

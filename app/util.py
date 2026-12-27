@@ -84,6 +84,9 @@ class DistinctLimiter:
         self.limit, self.window = limit, window
         self.seen: dict[str, float] = {}
 
+    def reset(self) -> None:
+        self.seen.clear()
+
     def _prune(self) -> None:
         cutoff = time.monotonic() - self.window
         for v in [v for v, t in self.seen.items() if t <= cutoff]:
@@ -117,6 +120,9 @@ class SlidingLimiter:
 
     def blocked(self, key: str) -> bool:
         return len(self._recent(key)) >= self.limit
+
+    def reset(self) -> None:
+        self.events.clear()
 
     def count(self, key: str) -> int:
         return len(self._recent(key))

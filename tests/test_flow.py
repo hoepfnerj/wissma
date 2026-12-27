@@ -1136,3 +1136,26 @@ def test_admin_token_brute_force_is_limited(client, monkeypatch):
         load_admin_token(pathlib.Path("."))
     monkeypatch.setenv("WISSMA_ADMIN_TOKEN", "a-long-enough-token-123")
     assert load_admin_token(pathlib.Path(".")) == "a-long-enough-token-123"
+
+
+def test_admin_overall_cap_does_not_lock_out_a_clean_address(client):
+    limits = client.app.state.limits
+    for k in ("bad_admin", "bad_admin_all"):
+        limits[k].events.clear()
+    limits["bad_admin_all"].limit = 2
+    bad = lambda: client.get("/api/admin/schools", headers={"Authorization": "Bearer nope"}).status_code
+    assert [bad(), bad()] == [401, 401]                       # overall cap is now full
+    assert bad() == 429                                       # this address already failed: refused
+    assert client.get("/api/admin/schools", headers=admin(client)).status_code == 429
+    limits["bad_admin"].events.clear()                        # the real admin comes from a clean address
+    assert client.get("/api/admin/schools", headers=admin(client)).status_code == 200
+
+
+def test_admin_can_reset_all_limits(client):
+    limits = client.app.state.limits
+    limits["bad_join_all"].limit = 1
+    client.post("/api/device/join", json={"code": "ZZZZZ"})                    # fills the overall cap
+    assert client.post("/api/device/join", json={"code": "YYYYY"}).status_code == 429
+    assert client.post("/api/admin/reset-limits").status_code == 401           # admin only
+    assert client.post("/api/admin/reset-limits", headers=admin(client)).status_code == 200
+    assert client.post("/api/device/join", json={"code": "YYYYY"}).status_code == 404  # blocks lifted
