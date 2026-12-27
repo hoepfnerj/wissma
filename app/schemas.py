@@ -98,6 +98,10 @@ class CopyIn(BaseModel):
     lesson_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
+class RestoreIn(BaseModel):
+    code: str = Field(max_length=32)
+
+
 class DeleteStudentsIn(BaseModel):
     ids: list[str] = Field(max_length=2000)
 

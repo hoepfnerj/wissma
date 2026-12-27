@@ -80,8 +80,16 @@ def _v2_to_v4(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX idx_year_boards_teacher ON year_boards(teacher_id)")
 
 
+def _v4_to_v5(conn: sqlite3.Connection) -> None:
+    """v4 -> v5: student devices can have a recovery code (only its hash is stored). Existing
+    devices get one when their iPad asks for it."""
+    conn.execute("ALTER TABLE devices ADD COLUMN recovery_hash TEXT")
+    conn.execute("CREATE UNIQUE INDEX idx_devices_recovery ON devices(recovery_hash)")
+
+
 MIGRATIONS = [
     Migration(2, 4, _v2_to_v4),  # version 3 was never released
+    Migration(4, 5, _v4_to_v5),
 ]
 
 

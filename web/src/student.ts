@@ -21,6 +21,17 @@ let recapDone = 0;       // id of the lesson whose summary was dismissed / timed
 let recapTimer: ReturnType<typeof setTimeout> | undefined;
 let recapShown = 0;      // id of the lesson whose timeout is running
 
+let showRecoveryNext = false; // a new identity was just made: show its recovery code
+function showPendingRecovery(): void {
+  if (!showRecoveryNext) return;
+  showRecoveryNext = false;
+  void openRecoveryDialog(); // right away, so the student writes it down while it is new
+}
+
+function saveDevice(): void {
+  localStorage.setItem(DEVICE_KEY, JSON.stringify(device));
+}
+
 function loadDevice(): StudentDevice | null {
   try { return JSON.parse(localStorage.getItem(DEVICE_KEY) as string); } catch { return null; }
 }
@@ -39,16 +50,18 @@ function joinCodeFromUrl(): string | null {
 async function join(code: string, { quiet = false, announce = true }: { quiet?: boolean; announce?: boolean } = {}): Promise<boolean> {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
   try {
-    const res = await api<{ course: string; device?: StudentDevice }>("/api/device/join", {
+    const res = await api<{ course: string; device?: StudentDevice & { recovery_code: string } }>("/api/device/join", {
       method: "POST", body: { id: device?.id, secret: device?.secret, code },
     });
     if (res.device) { // first course: the server just created this iPad's identity
-      device = res.device;
-      localStorage.setItem(DEVICE_KEY, JSON.stringify(device));
+      const { recovery_code: recovery, ...identity } = res.device;
+      device = { ...identity, recovery };
+      saveDevice();
     }
     localStorage.setItem(`wissma.joined.${code}`, "1");
     if (announce) toast(t("s.joined", { name: res.course }), "ok");
     if (!socket) connect();
+    if (res.device) showRecoveryNext = true; // the caller shows it once its own dialog is closed
     return true;
   } catch (err) {
     const e = err as ApiError;
@@ -202,6 +215,7 @@ function renderIdle(): string {
     <div class="waiting">${t("s.wait_teacher")}</div>
     ${courses}
     <button class="ghost" data-act="join" style="margin-top:.5rem">${t("s.join_btn")}</button>
+    <button class="ghost small" data-act="recovery">${t("s.recovery_btn")}</button>
   </div>`;
 }
 
@@ -334,7 +348,76 @@ app.addEventListener("click", (e) => {
     return;
   }
   if (target.closest("[data-act=join]")) openJoinDialog();
+  if (target.closest("[data-act=recovery]")) void openRecoveryDialog();
+  if (target.closest("[data-act=restore]")) openRestoreDialog();
 });
+
+// ------------------------------------------------------------------ recovery code
+/** Asks the server for a (new) recovery code for this iPad and remembers it. */
+async function newRecoveryCode(): Promise<void> {
+  if (!device) return;
+  const res = await api<{ code: string }>("/api/device/recovery-code", { method: "POST", body: { id: device.id, secret: device.secret } });
+  device.recovery = res.code;
+  saveDevice();
+}
+
+async function openRecoveryDialog(): Promise<void> {
+  if (!device) return;
+  try {
+    if (!device.recovery) await newRecoveryCode(); // an iPad from before codes existed
+  } catch (err) {
+    toast((err as ApiError).message, "error");
+    return;
+  }
+  modal.innerHTML = `<div class="card stack">
+    <h2>${t("s.recovery_title")}</h2>
+    <div class="code" style="font-size:2.2rem;text-align:center;user-select:text;-webkit-user-select:text" id="recoveryCode">${esc(device.recovery as string)}</div>
+    <p class="muted">${t("s.recovery_hint")}</p>
+    <div class="row end"><button type="button" data-new title="${esc(t("s.recovery_new_hint"))}">${t("s.recovery_new")}</button>
+      <button type="button" class="primary" data-close>${t("close")}</button></div>
+  </div>`;
+  modal.classList.remove("hidden");
+  (modal.querySelector("[data-close]") as HTMLElement).onclick = closeModal;
+  (modal.querySelector("[data-new]") as HTMLElement).onclick = async () => {
+    try {
+      await newRecoveryCode();
+      $("#recoveryCode").textContent = device!.recovery as string;
+      toast(t("s.recovery_new_hint"), "ok");
+    } catch (err) {
+      toast((err as ApiError).message, "error");
+    }
+  };
+}
+
+function openRestoreDialog(): void {
+  modal.innerHTML = `<form class="card stack" id="restoreForm">
+    <h2>${t("s.restore_title")}</h2>
+    <p class="muted">${t("s.restore_hint")}</p>
+    <input class="code" name="code" maxlength="12" autocomplete="off" autocorrect="off"
+      autocapitalize="characters" spellcheck="false" placeholder="${esc(t("s.restore_placeholder"))}" required>
+    <div class="row end"><button type="button" data-close>${t("cancel")}</button>
+      <button class="primary">${t("s.restore")}</button></div>
+  </form>`;
+  modal.classList.remove("hidden");
+  modal.querySelector("input")!.focus();
+  (modal.querySelector("[data-close]") as HTMLElement).onclick = closeModal;
+  modal.querySelector("form")!.onsubmit = async (e) => {
+    e.preventDefault();
+    const bare = (e.target as HTMLFormElement).code.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    try {
+      const res = await api<StudentDevice>("/api/device/restore", { method: "POST", body: { code: bare } });
+      socket?.stop(); // its old connection must not react to the server's goodbye with a reset
+      socket = null;
+      device = { ...res, recovery: `${bare.slice(0, 4)}-${bare.slice(4)}` };
+      saveDevice();
+      closeModal();
+      toast(t("s.restored", { name: res.nickname }), "ok");
+      connect();
+    } catch (err) {
+      toast((err as ApiError).message, "error");
+    }
+  };
+}
 
 function openJoinDialog(): void {
   modal.innerHTML = `<form class="card stack" id="joinForm">
@@ -350,7 +433,10 @@ function openJoinDialog(): void {
   (modal.querySelector("[data-close]") as HTMLElement).onclick = closeModal;
   modal.querySelector("form")!.onsubmit = async (e) => {
     e.preventDefault();
-    if (await join((e.target as HTMLFormElement).code.value)) closeModal();
+    if (await join((e.target as HTMLFormElement).code.value)) {
+      closeModal();
+      showPendingRecovery();
+    }
   };
 }
 
@@ -393,6 +479,7 @@ async function start(): Promise<void> {
   if (code) await join(code, { quiet: true, announce: !localStorage.getItem(`wissma.joined.${code}`) });
   if (location.pathname !== "/" || location.search) history.replaceState(null, "", "/");
   if (device) { if (!socket) connect(); } else renderLanding();
+  showPendingRecovery();
 }
 
 /** Start page of an iPad that has not joined any course yet: no name, no icon. */
@@ -416,6 +503,7 @@ function renderLanding(): void {
       <ol>${steps}</ol>
       ${canInstall ? `<p class="muted new-here-note">${t("s.new_direct")}</p>` : ""}
     </div>
+    <button class="ghost" data-act="restore">${t("s.restore_btn")}</button>
   </div>`;
 }
 

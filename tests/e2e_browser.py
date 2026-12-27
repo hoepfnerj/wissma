@@ -358,7 +358,21 @@ def run(cdp):
         p.goto(f"/join/{course['join_code']}")
         p.wait("document.body.innerText.includes('Warte auf deine Lehrkraft')")
         studs.append(p)
+    # right after the first join the student sees the recovery code
+    code_re = "/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test((document.querySelector('#recoveryCode')||{}).textContent||'')"
+    studs[0].wait(code_re)
+    code = studs[0].js("document.querySelector('#recoveryCode').textContent")
+    studs[0].shot("04a_student_recovery_code")
+    for p in studs:
+        p.click("#modal [data-close]")
     studs[0].shot("04_student_idle")
+    # the web app's data is gone (reinstalled): start page -> sign in with the code -> same nickname
+    nick = studs[0].js("document.querySelector('h1').textContent")
+    studs[0].js("localStorage.clear()")
+    studs[0].goto("/")
+    studs[0].click("[data-act=restore]")
+    studs[0].js(f"const f = document.querySelector('#restoreForm'); f.code.value = {json.dumps(code.lower())}; f.requestSubmit()")
+    studs[0].wait(f"(document.querySelector('h1')||{{}}).textContent === {json.dumps(nick)} && document.body.innerText.includes('Warte auf deine Lehrkraft')")
 
     # course page: "Neuer Name" keeps the join tab open
     t.goto(f"/teacher#/course/{course['id']}")

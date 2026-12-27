@@ -5,9 +5,9 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, Request
 
-from .. import nicknames
+from .. import nicknames, recovery
 from ..context import AppContext
-from ..schemas import DeviceAuth, JoinIn
+from ..schemas import DeviceAuth, JoinIn, RestoreIn
 from ..util import hash_secret, new_token, now_ms
 
 
@@ -24,11 +24,39 @@ def build(ctx: AppContext) -> APIRouter:
         nick, emoji = nicknames.unique_nickname(db)
         db.run("INSERT INTO devices(id, secret_hash, nickname, emoji, created_at) VALUES(?,?,?,?,?)",
                dev_id, hash_secret(secret), nick, emoji, now_ms())
-        return {"id": dev_id, "secret": secret, "nickname": nick, "emoji": emoji}
+        return {"id": dev_id, "secret": secret, "nickname": nick, "emoji": emoji,
+                "recovery_code": recovery.issue(db, dev_id)}
 
     @router.post("/api/device")
     async def create_device(request: Request):
         return make_device(request)
+
+    @router.post("/api/device/recovery-code")
+    async def new_recovery_code(body: DeviceAuth):
+        """The iPad asks for a (new) recovery code, e.g. an iPad from before codes existed.
+        The previous code stops working."""
+        dev = ctx.device_auth(body)
+        return {"code": recovery.issue(db, dev["id"])}
+
+    @router.post("/api/device/restore")
+    async def restore_device(body: RestoreIn, request: Request):
+        """Get an identity back with its recovery code: the iPad receives the old id with a NEW
+        secret. The secret of the old iPad no longer works (it is sent back to the start page)."""
+        lang = ctx.request_lang(request)
+        ip = ctx.client_ip(request)
+        ctx.limit_check("bad_restore", request)
+        if ctx.limits["bad_restore_all"].blocked() and ctx.limits["bad_restore_hour"].count(ip):
+            raise HTTPException(429, t_("err.too_many", lang), headers={"Retry-After": "600"})
+        dev = recovery.find(db, body.code)
+        if not dev:
+            ctx.limits["bad_restore"].add(ip)
+            ctx.limits["bad_restore_all"].add(recovery.normalize(body.code))
+            ctx.limits["bad_restore_hour"].add(ip)
+            raise HTTPException(404, t_("err.recovery_invalid", lang))
+        secret = new_token()
+        db.run("UPDATE devices SET secret_hash=?, last_seen=? WHERE id=?", hash_secret(secret), now_ms(), dev["id"])
+        await live.device_kicked(dev["id"])
+        return {"id": dev["id"], "secret": secret, "nickname": dev["nickname"], "emoji": dev["emoji"]}
 
     @router.post("/api/device/join")
     async def join_course(body: JoinIn, request: Request):

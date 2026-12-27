@@ -57,6 +57,11 @@ class AppContext:
             "bad_admin": SlidingLimiter(5, 3600),       # wrong tokens per IP per hour
             "bad_admin_all": SlidingLimiter(30, 3600),  # wrong tokens overall per hour
             "bad_metrics": SlidingLimiter(20, 3600),    # wrong /metrics tokens per IP per hour
+            # Recovery codes (8 characters, like a password): same scheme as the course codes
+            # above, but stricter per address, since a code gives a whole identity.
+            "bad_restore": SlidingLimiter(10, 600),
+            "bad_restore_all": DistinctLimiter(200, 3600),
+            "bad_restore_hour": SlidingLimiter(10**9, 3600),
             # AI question generation (protects the Mistral credits and its rate limit): per teacher and overall
             "ai_teacher": SlidingLimiter(20, 3600),
             "ai_all": SlidingLimiter(200, 3600),

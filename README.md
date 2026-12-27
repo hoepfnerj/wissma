@@ -170,6 +170,12 @@ Backup there: `sqlite3 data/wissma.db ".backup /backup/wissma-$(date +%F).db"`. 
 Students have no accounts; devices are identified by a random ID and a
 generated nickname (adjective + animal from curated, non-offensive lists).
 No tracking, no third-party services. Host in the EU.
+Because the iPad's identity lives in the web app's storage (a web app cannot read hardware IDs), every
+student gets a **recovery code** (e.g. `KTPH-4WME`, shown after the first join and under "My recovery
+code"): typing it on the start page of a new iPad, or after the app was deleted, brings back the
+nickname, points and courses, and signs the old device out. Only a hash of the code is stored; teachers
+can create a new one for a student on the course page (the old one then stops working). Wrong codes are
+limited per address and overall.
 Past lessons (rounds, answers) are deleted automatically after one year
 (checked at startup and daily; `WISSMA_RETENTION_DAYS`, default 365). Points
 earned in deleted lessons disappear from the leaderboard as well.

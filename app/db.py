@@ -7,7 +7,7 @@ from .migrations import migrate
 
 # Version of SCHEMA, stored in `PRAGMA user_version`. Bump it when the schema
 # changes and add a migration for it in migrations.py (see there).
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = """
 CREATE TABLE schools(
@@ -56,7 +56,8 @@ CREATE TABLE devices(
     nickname TEXT UNIQUE NOT NULL,
     emoji TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    last_seen INTEGER
+    last_seen INTEGER,
+    recovery_hash TEXT                    -- hash of the recovery code (see recovery.py)
 );
 CREATE TABLE enrollments(
     course_id INTEGER NOT NULL REFERENCES courses(id),
@@ -108,6 +109,7 @@ CREATE TABLE year_boards(
     created_at INTEGER NOT NULL
 );
 CREATE INDEX idx_year_boards_teacher ON year_boards(teacher_id);
+CREATE UNIQUE INDEX idx_devices_recovery ON devices(recovery_hash);
 CREATE INDEX idx_teachers_school ON teachers(school_id);
 CREATE INDEX idx_enroll_device ON enrollments(device_id);
 CREATE INDEX idx_sets_course ON question_sets(course_id);

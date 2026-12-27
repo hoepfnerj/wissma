@@ -173,6 +173,12 @@ Schülerinnen und Schüler haben keine Konten; Geräte werden über eine
 Zufalls-ID und einen generierten Nickname erkannt (Adjektiv + Tier aus
 sorgfältig ausgewählten, unverfänglichen Listen). Kein Tracking, keine
 Drittanbieter. Hosting in der EU.
+Weil die Identität eines iPads im Speicher der Web-App liegt (eine Web-App kann keine Hardware-IDs lesen),
+bekommt jeder Schüler einen **Wiederherstellungscode** (z.B. `KTPH-4WME`, nach dem ersten Beitritt und unter
+„Mein Wiederherstellungscode“ zu sehen): Auf dem Startbildschirm eines neuen iPads oder nach dem Löschen der
+App eingegeben, bringt er Nickname, Punkte und Kurse zurück und meldet das alte Gerät ab. Gespeichert wird nur
+ein Hash des Codes; Lehrkräfte können auf der Kursseite einen neuen erzeugen (der alte wird dann ungültig).
+Falsche Codes sind pro Adresse und insgesamt begrenzt.
 Vergangene Stunden (Runden, Antworten) werden nach einem Jahr automatisch
 gelöscht (geprüft beim Start und täglich; `WISSMA_RETENTION_DAYS`, Standard 365).
 Punkte aus gelöschten Stunden verschwinden ebenfalls aus der Rangliste.

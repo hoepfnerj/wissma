@@ -2,7 +2,7 @@
 import {
   $, esc, formatDate, t, toast,
 } from "../../common";
-import { confirmDeleteCourse, confirmDeleteStudent, confirmDeleteStudents, confirmRenameStudent, copyJoinBtn, copyText, courseDialog } from "../dialogs";
+import { closeModal, confirmDeleteCourse, confirmDeleteStudent, confirmDeleteStudents, confirmRenameStudent, copyJoinBtn, copyText, courseDialog, openModal } from "../dialogs";
 import { api, app, view } from "../state";
 import type { Course, CourseDetail, CourseDevice, SessionRow, SetSummary } from "../../types";
 import { crumbs, endingSoonHtml, newSetDialog, pagedSessions, setRows, startButton, startLesson } from "../ui";
@@ -18,7 +18,8 @@ function devicesHtml(devices: CourseDevice[], selected: Set<string>): string {
       <td class="small muted">${formatDate(d.joined_at)}</td>
       <td class="small muted">${d.last_seen ? formatDate(d.last_seen) : "–"}</td>
       <td>${d.points}</td>
-      <td style="text-align:right"><button class="icon" data-reroll="${esc(d.id)}" title="${esc(t("t.new_name_title"))}">${t("t.new_name")}</button>
+      <td style="text-align:right"><button class="icon" data-recovery="${esc(d.id)}" title="${esc(t("t.recovery_title_btn"))}">${t("t.recovery_btn")}</button>
+      <button class="icon" data-reroll="${esc(d.id)}" title="${esc(t("t.new_name_title"))}">${t("t.new_name")}</button>
       <button class="icon danger" data-remove="${esc(d.id)}" data-name="${esc(d.nickname)}">${t("delete")}</button></td></tr>`).join("")}
     </table>`;
 }
@@ -114,6 +115,7 @@ export async function viewCourse(id: number): Promise<void> {
     const target = e.target as HTMLElement;
     const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
     const reroll = target.closest<HTMLElement>("[data-reroll]");
+    const recovery = target.closest<HTMLElement>("[data-recovery]");
     const remove = target.closest<HTMLElement>("[data-remove]");
     const start = target.closest<HTMLElement>("[data-start]");
     const bulk = target.closest<HTMLElement>("[data-bulk-delete]");
@@ -138,6 +140,16 @@ export async function viewCourse(id: number): Promise<void> {
         await api(`/api/teacher/courses/${id}?delete_sets=${choice.deleteSets}`, { method: "DELETE" });
         location.hash = "#/";
       }
+    } else if (recovery) {
+      const name = $("[data-remove]", recovery.closest("tr") as HTMLElement).dataset.name as string;
+      const res = await api<{ code: string }>(`/api/teacher/courses/${id}/devices/${recovery.dataset.recovery}/recovery-code`, { method: "POST" });
+      const box = openModal(`<h2>${esc(t("t.recovery_title", { name }))}</h2>
+        <div class="code" style="font-size:2.2rem;text-align:center">${esc(res.code)}</div>
+        <p class="muted">${esc(t("t.recovery_info", { name }))}</p>
+        <div class="row end"><button type="button" data-copy>${t("t.recovery_copy")}</button>
+          <button type="button" class="primary" data-x>${t("close")}</button></div>`);
+      $("[data-x]", box).onclick = closeModal;
+      $("[data-copy]", box).onclick = () => copyText(res.code, t("t.recovery_code"));
     } else if (reroll) {
       const oldName = $("[data-remove]", reroll.closest("tr") as HTMLElement).dataset.name as string;
       if (!(await confirmRenameStudent(oldName))) return;

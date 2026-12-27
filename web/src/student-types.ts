@@ -5,6 +5,7 @@ export interface StudentDevice {
   secret: string;
   nickname: string;
   emoji: string;
+  recovery?: string; // recovery code as shown to the student (ABCD-EFGH); missing on iPads from before codes
 }
 
 export interface StudentMe {

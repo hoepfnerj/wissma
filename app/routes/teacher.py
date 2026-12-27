@@ -6,7 +6,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from .. import ai
+from .. import ai, recovery
 from ..context import AppContext
 from ..schemas import ClaimIn, CourseIn
 from ..course_end import next_occurrence, wipe_course
@@ -127,6 +127,15 @@ def build(ctx: AppContext) -> APIRouter:
         ctx.own_course(t, course_id)
         await remove_devices(course_id, [device_id])
         return {"ok": True}
+
+    @router.post("/api/teacher/courses/{course_id}/devices/{device_id}/recovery-code")
+    async def device_recovery_code(course_id: int, device_id: str, t=Depends(ctx.teacher_auth)):
+        """A new recovery code for a student of this course (the old one stops working), for a
+        student who lost theirs. Shown to the teacher once; only its hash is stored."""
+        ctx.own_course(t, course_id)
+        if not db.one("SELECT 1 FROM enrollments WHERE course_id=? AND device_id=?", course_id, device_id):
+            raise HTTPException(404, ctx.t("err.student_not_found", t["lang"]))
+        return {"code": recovery.issue(db, device_id)}
 
     async def remove_devices(course_id: int, device_ids: list[str]) -> None:
         with db.transaction():

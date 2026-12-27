@@ -62,6 +62,7 @@ def one_language(cdp, lang):
     for i in range(2):
         p = e2e.Page(cdp, f"student{i}-{lang}", 820, 1180, mobile=True)
         p.goto(f"/join/{course['join_code']}")
+        p.click("#modal [data-close]")  # the recovery code shown after the first join
         studs.append(p)
     t = e2e.Page(cdp, f"teacher-{lang}", 1280, 860)
     t.goto("/teacher")

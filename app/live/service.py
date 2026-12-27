@@ -417,6 +417,11 @@ class Live(Snapshots):
         told they are unknown, which sends them back to the start page."""
         for s in list(self.sessions.values()):
             await self._forget_device(s, dev)
+        await self.device_kicked(dev)
+
+    async def device_kicked(self, dev: str):
+        """The device's secret changed or it was deleted: its connected iPads are told they are
+        unknown, which sends them back to the start page."""
         for ws in list(self.students.pop(dev, ())):
             await self._send(ws, {"type": "error", "code": "auth"})
             try:

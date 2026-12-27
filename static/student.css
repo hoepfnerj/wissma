@@ -178,3 +178,6 @@ body { min-height: 100vh; min-height: 100dvh; user-select: none; -webkit-user-se
 .rank-move.up { color: var(--ok); }
 .rank-move.down { color: var(--bad); }
 .rank-move.same { color: var(--muted); }
+
+/* start page: the recovery-code login is the exception, so it stays small and quiet */
+.center [data-act=restore] { font-size: .85rem; padding: .35rem .7rem; min-height: 0; margin-top: .8rem; }
