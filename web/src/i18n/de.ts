@@ -68,6 +68,7 @@ export const DE: Dict = {
   "s.join_placeholder": "z.B. K7P4",
   "s.join": "Beitreten",
   "s.install_already": "Schon installiert? Dann öffne wissma über das Symbol auf dem Home-Bildschirm.",
+  "s.new_direct": "Du kannst einem Kurs auch direkt beitreten, ohne die App zu installieren.",
   "s.new_title": "Neu hier?",
   "s.new_steps_install_html": "<li>Tippe auf <strong>Als App installieren</strong>.</li><li>Öffne <strong>wissma</strong> auf deinem Home-Bildschirm.</li><li>Tippe auf <strong>Kurs beitreten</strong> und gib den Code deiner Lehrkraft ein.</li>",
   "s.new_steps_html": "<li>Tippe auf <strong>Kurs beitreten</strong>.</li><li>Gib den Code ein, den deine Lehrkraft zeigt.</li><li>Warte, bis die Stunde beginnt.</li>",

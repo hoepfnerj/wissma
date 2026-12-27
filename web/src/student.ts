@@ -396,6 +396,7 @@ function renderLanding(): void {
     <div class="card new-here">
       <strong>${t("s.new_title")}</strong>
       <ol>${steps}</ol>
+      ${canInstall ? `<p class="muted new-here-note">${t("s.new_direct")}</p>` : ""}
     </div>
   </div>`;
 }

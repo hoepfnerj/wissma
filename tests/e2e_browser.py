@@ -661,6 +661,7 @@ def run(cdp):
     ios.shot("00_student_start")
     assert ios.js("document.querySelector('[data-act=install]').compareDocumentPosition(document.querySelector('[data-act=join]')) & 4")  # install above join
     assert "Neu hier?" in ios.js("document.querySelector('.new-here').innerText")
+    assert "ohne die App zu installieren" in ios.js("document.querySelector('.new-here').innerText")
     ios.click("[data-act=install]")
     ios.wait("document.body.innerText.includes('Zum Home-Bildschirm')")  # default language: no school known yet
     ios.click("#inBrowser")

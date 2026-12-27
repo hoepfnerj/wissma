@@ -68,6 +68,7 @@ export const EN: Dict = {
   "s.join_placeholder": "e.g. K7P4",
   "s.join": "Join",
   "s.install_already": "Already installed? Then open wissma from its icon on the Home Screen.",
+  "s.new_direct": "You can also join a course right away without installing the app.",
   "s.new_title": "New here?",
   "s.new_steps_install_html": "<li>Tap <strong>Install as app</strong>.</li><li>Open <strong>wissma</strong> on your Home Screen.</li><li>Tap <strong>Join course</strong> and enter the code from your teacher.</li>",
   "s.new_steps_html": "<li>Tap <strong>Join course</strong>.</li><li>Enter the code your teacher shows.</li><li>Wait for the lesson to begin.</li>",
