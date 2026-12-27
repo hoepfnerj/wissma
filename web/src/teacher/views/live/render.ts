@@ -69,7 +69,9 @@ export function renderCurrent(L: LiveCtx): void {
         : `<span class="live-chip">${t("t.round_running", { n: r.idx })}</span>`}<span class="spacer"></span>
         <span class="big-timer" id="bigTimer"></span></div>
       <p class="q">${qtext}</p>
-      ${r.kind === "set" ? `<div class="opts-plain">${r.options.map((o: string, i: number) => `<div class="${i === r.correct ? "is-correct" : ""}"><span class="letter c${i}">${LETTERS[i]}</span>${esc(o)}</div>`).join("")}</div>` : ""}
+      ${r.kind === "set" ? `<div class="opts-plain">${r.options.map((o: string, i: number) => `<div class="${i === r.correct ? "is-correct" : ""}"><span class="letter c${i}">${LETTERS[i]}</span>${esc(o)}</div>`).join("")}</div>`
+        : `<p class="muted small">${t("t.mark_correct_hint")}</p>
+           <div class="opts-plain mark-opts">${r.options.map((o: string, i: number) => `<div class="${i === L.quickCorrect ? "is-correct" : ""}" data-mark="${i}"><span class="letter c${i}">${LETTERS[i]}</span>${r.kind === "abcd" ? "" : esc(o)}</div>`).join("")}</div>`}
       <div class="row"><strong style="font-size:1.3rem">${r.answered} / ${r.expected}</strong><span class="muted">${t("t.answers")}</span></div>
       <div class="progress"><div style="width:${pct}%"></div></div>
       <div class="actions">
@@ -145,9 +147,10 @@ export function renderSide(L: LiveCtx): void {
   pauseBtn.disabled = st.phase !== "open";
   pauseBtn.textContent = paused ? t("t.resume") : t("t.pause");
   pauseBtn.classList.toggle("active", paused);
-  const boardBtn = $("#boardBtn");
+  const boardBtn = $<HTMLButtonElement>("#boardBtn");
   boardBtn.textContent = st.show_board ? t("t.board_hide") : t("t.board_show");
   boardBtn.classList.toggle("active", !!st.show_board);
+  boardBtn.disabled = st.phase === "open"; // only between questions
   const lockBtn = $("#lockBtn");
   lockBtn.textContent = st.join_locked ? t("t.unlock") : t("t.lock");
   lockBtn.classList.toggle("active", !!st.join_locked);

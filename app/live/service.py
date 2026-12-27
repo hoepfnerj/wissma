@@ -267,6 +267,8 @@ class Live(Snapshots):
             s.phase = "lobby"
             await self.push_all(s)
         elif cmd == "board":
+            if s.phase == "open":  # not while a question runs
+                raise LiveError(self.i18n.t("live.board_while_open", s.lang))
             show = m.get("show")
             s.show_board = (not s.show_board) if show is None else bool(show)
             await self.push_all(s)
@@ -299,7 +301,28 @@ class Live(Snapshots):
                 s.board_cache = None
                 # a visible leaderboard shows the nickname: update every iPad
                 await (self.push_all(s) if s.show_board else self.push_teachers(s))
+        await self._rename_in_recaps(dev, nick, emoji)
         await self.push_device(dev)
+
+    async def _rename_in_recaps(self, dev: str, nick: str, emoji: str):
+        """The waiting screens after a lesson show a snapshot of the leaderboard: change the
+        name in it too and update the iPads that show it right now."""
+        done: set[int] = set()
+        to_push: set[str] = set()
+        for d, rc in self.recaps.items():
+            rows = rc["rows"]
+            if not rows:
+                continue
+            for row in rows:
+                if row["dev"] == dev:
+                    if id(rows) not in done:  # the rows are shared by all devices of that lesson
+                        done.add(id(rows))
+                        row["nickname"], row["emoji"] = nick, emoji
+                        rows.sort(key=lambda x: (-x["points"], x["nickname"].lower()))
+                    to_push.add(d)
+        for d in to_push:
+            if d != dev and not self.session_for_device(d):
+                await self.push_device(d)
 
     async def teacher_connected(self, s: Session, ws: WebSocket):
         s.teachers.add(ws)

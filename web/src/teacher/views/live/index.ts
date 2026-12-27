@@ -2,7 +2,7 @@
 import {
   $, LiveSocket, esc, formatTime, t, toast,
 } from "../../../common";
-import { confirmBox, confirmDeleteStudent, studentMenu } from "../../dialogs";
+import { confirmBox, confirmDeleteStudent, confirmRenameStudent, studentMenu } from "../../dialogs";
 import { api, app, logout, view } from "../../state";
 import { loadSet, renderQList, startQuestion, upcoming } from "./questions";
 import { onState, renderCurrent } from "./render";
@@ -106,7 +106,7 @@ export async function viewLive(sessionId: string): Promise<void> {
       L.send({ cmd: "reveal", explanation: true, correct: L.quickCorrect });
     }],
     ["[data-mark]", (el) => {
-      if (L.st?.phase !== "closed" || L.st.round?.kind === "set") return;
+      if ((L.st?.phase !== "open" && L.st?.phase !== "closed") || L.st.round?.kind === "set") return;
       const i = Number(el.dataset.mark);
       L.quickCorrect = L.quickCorrect === i ? null : i;
       renderCurrent(L);
@@ -115,7 +115,9 @@ export async function viewLive(sessionId: string): Promise<void> {
       const { dev, name } = el.dataset;
       if (!dev || name === undefined) return;
       const choice = await studentMenu(name);
-      if (choice === "reroll") L.send({ cmd: "reroll", device_id: dev });
+      if (choice === "reroll") {
+        if (await confirmRenameStudent(name)) L.send({ cmd: "reroll", device_id: dev });
+      }
       else if (choice === "delete" && await confirmDeleteStudent(name)) {
         await api(`/api/teacher/courses/${L.courseId}/devices/${dev}`, { method: "DELETE" });
         toast(t("t.student_deleted", { name }), "ok");

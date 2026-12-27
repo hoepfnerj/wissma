@@ -103,9 +103,10 @@ class Snapshots:
             "GROUP BY a.device_id", s.id)}
         s.scores_cache = None  # make sure the final standings are used
         s.board_cache = None
-        rows = self.board(s) if s.show_board else None
+        # also when the teacher had hidden it during the lesson: after the lesson everybody sees it
+        rows = self.board(s)
         # Did the student move up or down? Compare with the standings before this lesson
-        # (not meaningful in a course's first lesson: nobody had points yet). Only with a visible board.
+        # (not meaningful in a course's first lesson: nobody had points yet).
         after = {r["dev"]: r["rank"] for r in rows} if rows else {}
         before: dict[str, int] = {}
         if rows:

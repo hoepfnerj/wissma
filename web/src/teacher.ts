@@ -2,9 +2,9 @@
 import { $, applyLang, esc, restoreLang, t } from "./common";
 import type { ApiError } from "./common";
 import type { Teacher } from "./types";
-import { confirmBox, closeModal, openModal } from "./teacher/dialogs";
+import { closeModal, openModal } from "./teacher/dialogs";
 import { installReady, onInstallChange, triggerInstall } from "./install";
-import { api, app, logout, view } from "./teacher/state";
+import { api, app, view } from "./teacher/state";
 import { viewCourse } from "./teacher/views/course";
 import { viewDashboard } from "./teacher/views/dashboard";
 import { viewLive } from "./teacher/views/live/index";
@@ -41,11 +41,7 @@ async function route(): Promise<void> {
     applyLang(app.me.lang, LANG_KEY); // the language of the teacher's school
     updateInstallBtn(); // label in the school's language
     $("#school").textContent = app.me.school;
-    $("#who").innerHTML = `${esc(app.me.name)} · <a href="#" id="logout">${t("t.logout")}</a>`;
-    $("#logout").onclick = async (e) => {
-      e.preventDefault();
-      if (await confirmBox(t("t.logout_confirm"), { ok: t("t.logout"), danger: true })) logout();
-    };
+    $("#who").textContent = app.me.name;
   }
   const hash = location.hash || "#/";
   for (const [re, fn] of routes) {

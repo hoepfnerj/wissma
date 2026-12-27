@@ -1173,3 +1173,52 @@ def test_admin_can_reset_all_limits(client):
     assert client.post("/api/admin/reset-limits").status_code == 401           # admin only
     assert client.post("/api/admin/reset-limits", headers=admin(client)).status_code == 200
     assert client.post("/api/device/join", json={"code": "YYYYY"}).status_code == 404  # blocks lifted
+
+
+def test_new_name_reaches_every_leaderboard_at_once(client):
+    th = make_teacher(client)
+    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    a, b = make_device(client, course["join_code"]), make_device(client, course["join_code"])
+    url = f"/api/teacher/courses/{course['id']}/devices/{a['id']}/reroll"
+    sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
+    names = lambda st: {x["nickname"] for x in st["board"]}
+    with client.websocket_connect("/ws/student") as sb, client.websocket_connect(f"/ws/teacher/{sid}") as tw:
+        sb.send_json({"auth": {"id": b["id"], "secret": b["secret"]}})
+        assert a["nickname"] in names(recv_until(sb, lambda m: m.get("phase") == "lobby"))
+        tw.send_json({"auth": th["Authorization"][7:]})
+        # during the lesson: the other student's leaderboard shows the new name immediately
+        new = client.post(url, headers=th).json()["nickname"]
+        st = recv_until(sb, lambda m: m.get("board") and new in names(m))
+        assert a["nickname"] not in names(st)
+        # after the lesson: the waiting view's leaderboard (idle) is updated as well
+        tw.send_json({"cmd": "end"})
+        idle = recv_until(sb, lambda m: m.get("phase") == "idle")
+        assert new in names(idle)
+        new2 = client.post(url, headers=th).json()["nickname"]
+        idle2 = recv_until(sb, lambda m: m.get("phase") == "idle" and m.get("board") and new2 in names(m))
+        assert new not in names(idle2)
+
+
+def test_board_toggle_only_between_questions_and_visible_after_the_lesson(client):
+    th = make_teacher(client)
+    course = client.post("/api/teacher/courses", json={"name": "9a"}, headers=th).json()
+    d = make_device(client, course["join_code"])
+    sid = client.post(f"/api/teacher/courses/{course['id']}/session", headers=th).json()["session_id"]
+    with client.websocket_connect("/ws/student") as s1, client.websocket_connect(f"/ws/teacher/{sid}") as tw:
+        s1.send_json({"auth": {"id": d["id"], "secret": d["secret"]}})
+        recv_until(s1, lambda m: m.get("phase") == "lobby")
+        tw.send_json({"auth": th["Authorization"][7:]})
+        tw.send_json({"cmd": "board", "show": False})                   # hidden between questions: ok
+        assert "board" not in recv_until(s1, lambda m: m.get("type") == "state")
+        tw.send_json({"cmd": "start", "question": QUESTION, "duration": 60})
+        recv_until(tw, lambda m: m.get("phase") == "open")
+        tw.send_json({"cmd": "board", "show": True})                    # not while a question runs
+        err = recv_until(tw, lambda m: m.get("type") == "error")
+        assert err["message"] if "message" in err else True
+        tw.send_json({"cmd": "close"})
+        recv_until(tw, lambda m: m.get("phase") == "closed")
+        # the leaderboard stays hidden for the students, but not after the lesson
+        tw.send_json({"cmd": "end"})
+        idle = recv_until(s1, lambda m: m.get("phase") == "idle")
+        assert idle["board"][0]["me"] is True
+        assert idle["recap"]["rank"] == 1

@@ -118,12 +118,16 @@ export function busyStudentsDialog(students: BusyStudent[]): Promise<"with" | "w
   });
 }
 
+export function confirmRenameStudent(name: string): Promise<boolean> {
+  return confirmBox(t("t.reroll_confirm_html", { name: esc(name) }), { ok: t("t.reroll_ok") });
+}
+
 export function confirmDeleteStudents(count: number): Promise<boolean> {
-  return confirmBox(t("t.delete_students_html", { count }), { ok: t("delete"), danger: true });
+  return confirmBox(t("t.delete_students_html", { count }), { ok: t("remove"), danger: true });
 }
 
 export function confirmDeleteStudent(name: string): Promise<boolean> {
-  return confirmBox(t("t.delete_student_html", { name: esc(name) }), { ok: t("delete"), danger: true });
+  return confirmBox(t("t.delete_student_html", { name: esc(name) }), { ok: t("remove"), danger: true });
 }
 
 /** Small action menu for a student chip in the live view. */

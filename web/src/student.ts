@@ -214,6 +214,12 @@ function renderLobby(): string {
   </div>`;
 }
 
+/** How an answer is named in texts: the letter (A, B, ...) – but for true/false the buttons show
+ *  the words, so there the word ("Wahr"/"Falsch") is used instead of a letter nobody sees. */
+function answerName(r: { kind: string; options: string[] }, i: number): string {
+  return r.kind === "tf" ? esc(r.options[i]) : LETTERS[i];
+}
+
 function renderRound(): string {
   const r = state!.round!;
   const phase = state!.phase;
@@ -253,7 +259,7 @@ function renderRound(): string {
       || t("s.round_over");
     const sub = mine === null || mine === undefined
       ? t("s.no_answer_given")
-      : t("s.your_answer_html", { letter: LETTERS[mine] });
+      : t("s.your_answer_html", { letter: answerName(r, mine) });
     top = `<div class="closed-banner"><div class="title">${title}</div>
       <div class="sub">${sub}</div>
       <div class="wait"><span class="pulse"></span>${t("s.wait_reveal")}</div></div>${top}`;
@@ -266,7 +272,7 @@ function renderRound(): string {
     } else if (mine === r.correct) {
       result = `<div class="result ok">${t("s.correct")}</div>`;
     } else {
-      result = `<div class="result bad">${t("s.wrong", { letter: LETTERS[r.correct] })}</div>`;
+      result = `<div class="result bad">${t("s.wrong", { letter: answerName(r, r.correct) })}</div>`;
     }
     top = result + top;
     if (r.explanation) {

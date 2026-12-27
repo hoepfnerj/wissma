@@ -2,7 +2,7 @@
 import {
   $, esc, formatDate, t, toast,
 } from "../../common";
-import { confirmDeleteCourse, confirmDeleteStudent, confirmDeleteStudents, copyJoinBtn, copyText, courseDialog } from "../dialogs";
+import { confirmDeleteCourse, confirmDeleteStudent, confirmDeleteStudents, confirmRenameStudent, copyJoinBtn, copyText, courseDialog } from "../dialogs";
 import { api, app, view } from "../state";
 import type { Course, CourseDetail, CourseDevice, SessionRow, SetSummary } from "../../types";
 import { crumbs, newSetDialog, pagedSessions, setRows, startButton, startLesson } from "../ui";
@@ -136,6 +136,8 @@ export async function viewCourse(id: number): Promise<void> {
         location.hash = "#/";
       }
     } else if (reroll) {
+      const oldName = $("[data-remove]", reroll.closest("tr") as HTMLElement).dataset.name as string;
+      if (!(await confirmRenameStudent(oldName))) return;
       // Update only this row – the section stays open, no scroll jump.
       const d = await api<CourseDevice>(`/api/teacher/courses/${id}/devices/${reroll.dataset.reroll}/reroll`, { method: "POST" });
       const row = reroll.closest("tr") as HTMLTableRowElement;

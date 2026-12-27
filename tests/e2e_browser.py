@@ -351,6 +351,8 @@ def run(cdp):
     t.click("[data-tab=join]")
     before = t.js("document.querySelector('[data-name-cell]').textContent")
     t.click("[data-reroll]")
+    t.wait("document.querySelector('#modal').innerText.includes('wirklich ändern')")
+    t.click("#modal [data-ok]")
     t.wait(f"document.querySelector('[data-name-cell]').textContent !== {json.dumps(before)}")
     assert t.js("document.querySelector('[data-panel=join]').hidden") is False
 
@@ -498,16 +500,30 @@ def run(cdp):
     for p in studs:
         p.wait("document.body.innerText.includes('Frage 4') && document.querySelectorAll('.opt').length===4")
     studs[1].shot("13_student_quick")
+    # the right answer can be chosen right away, while the round runs; the leaderboard button waits
+    t.wait("!!document.querySelector('#current [data-mark]')")
+    assert t.js("document.querySelector('#boardBtn').disabled") is True
+    t.click("#current [data-mark='2']")
     studs[0].click(".opt.c2")
     studs[1].click(".opt.c1")
     t.wait("document.querySelector('#current').textContent.includes('beendet')")
-    t.click("[data-mark='2']")
+    assert t.js("document.querySelector('#boardBtn').disabled") is False
+    assert t.js("document.querySelector('#current .bar.selected')?.dataset.mark") == "2"  # kept after closing
     t.shot("14_live_quick_mark")
     t.click("[data-reveal]")
     studs[0].wait("document.body.innerText.includes('Richtig')")
 
-    # student chip in the live view: menu with "Neuer Name" / "Löschen …" (cancelled here)
+    # student chip in the live view: menu with "Neuer Name" / "Aus Kurs entfernen …" (cancelled here)
     t.js("document.querySelector('#devSummary').closest('details') && (document.querySelector('#devSummary').closest('details').open = true)")
+    # "New name" asks first; cancelling keeps the name
+    before = t.js("document.querySelector('#chips [data-dev]').dataset.name")
+    t.click("#chips [data-dev]")
+    t.wait("!!document.querySelector('#modal [data-c=reroll]')")
+    t.click("#modal [data-c=reroll]")
+    t.wait("document.querySelector('#modal').innerText.includes('wirklich ändern')")
+    t.click("#modal [data-x]")
+    time.sleep(0.4)
+    assert t.js("document.querySelector('#chips [data-dev]').dataset.name") == before
     t.click("#chips [data-dev]")
     t.wait("!!document.querySelector('#modal [data-c=delete]')")
     t.click("#modal [data-c=delete]")
@@ -646,6 +662,8 @@ def run(cdp):
     t.click("[data-reveal]")
     studs[0].wait("document.body.innerText.includes('Correct!')")
     studs[1].wait("document.body.innerText.includes('Sorry, wrong')")
+    # true/false: the answer is named ("True"), not as a letter that does not exist on the buttons
+    assert "answer is True" in studs[1].js("document.querySelector('.result').innerText"), studs[1].js("document.querySelector('.result').innerText")
     t.click("[data-act=end]")
     t.click("#modal [data-ok]")
     t.wait("location.hash.startsWith('#/report/') && document.body.innerText.includes('Answers per device')")
