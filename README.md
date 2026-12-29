@@ -26,6 +26,7 @@ store, no personal data.
 | Teacher | Open setup link on own device(s). Create a course → shows join code, e.g. `KTPHM` | Overview → **▶ Start lesson** |
 | Student | Open `<host>/join/KTPHM` in Safari → Share → *Add to Home Screen* → open the icon. Gets a fun nickname automatically | Open the wissma icon – the question appears by itself |
 
+* **Formulas** in questions, answers and explanations: LaTeX between dollar signs (`$x^2$`, or `$$…$$` on its own line), rendered with KaTeX (bundled, no CDN). The editor shows a preview. CSV and PDF exports keep the LaTeX source.
 * **Questions** are entered in a form, as text to paste (`? question`, `+ correct`, `- wrong`, `> explanation`)
   or generated with AI.
 * **Flow:** a round ends when the time is up, everybody has answered or the teacher ends it. The teacher decides

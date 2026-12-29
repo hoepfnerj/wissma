@@ -35,18 +35,7 @@ export function applyLang(lang: string | undefined, key: string): boolean {
 
 export const LETTERS = "ABCDEF";
 
-const HTML_ESCAPES: Record<string, string> = {
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-};
-
-export function esc(value: unknown): string {
-  return String(value ?? "").replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
-}
-
-/** Escaped text with line breaks preserved. */
-export function multiline(value: unknown): string {
-  return esc(value).replace(/\n/g, "<br>");
-}
+export { esc, hasMath, rich } from "./math";
 
 /** Element lookup; the pages are static, so a missing element is a programming error. */
 export const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document): T =>

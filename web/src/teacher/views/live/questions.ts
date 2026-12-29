@@ -1,6 +1,6 @@
 // Live view: question set selection, preview and the question list.
 import {
-  $, LETTERS, dayLabel, esc, isoDay, multiline, t,
+  $, LETTERS, dayLabel, esc, isoDay, rich, t,
 } from "../../../common";
 import type { ApiQuestion, QuestionSet, SetSummary } from "../../../types";
 import { api } from "../../state";
@@ -84,10 +84,10 @@ export function previewHtml(L: LiveCtx, i: number): string {
   if (!all) return "";
   const q = all[i];
   const asked = askedIndexes(L).asked.has(i);
-  return `<p class="q">${multiline(q.text)} <span class="q-num">${t("t.q_of", { i: i + 1, n: all.length })}</span></p>
+  return `<p class="q">${rich(q.text)} <span class="q-num">${t("t.q_of", { i: i + 1, n: all.length })}</span></p>
     <div class="opts-plain">${q.options.map((o: string, k: number) => `<div class="${k === q.correct ? "is-correct" : ""}">
-      <span class="letter c${k}">${LETTERS[k]}</span>${esc(o)}</div>`).join("")}</div>
-    ${q.explanation ? `<p class="small muted"><strong>${t("explanation")}:</strong> ${multiline(q.explanation)}</p>` : ""}
+      <span class="letter c${k}">${LETTERS[k]}</span>${rich(o)}</div>`).join("")}</div>
+    ${q.explanation ? `<p class="small muted"><strong>${t("explanation")}:</strong> ${rich(q.explanation)}</p>` : ""}
     ${asked ? `<p class="small muted">${t("t.already_asked")}</p>` : ""}`;
 }
 
@@ -122,6 +122,6 @@ export function renderQList(L: LiveCtx): void {
     const valid = validQ(L, q);
     return `<button class="qrow ${asked.has(i) ? "asked" : ""} ${valid ? "" : "invalid"} ${i === next ? "next" : ""} ${i === L.picked || i === current ? "picked" : ""}"
       data-qi="${i}" ${valid ? "" : `disabled title="${esc(t("t.incomplete"))}"`}>
-      <span class="n">${asked.has(i) ? "✓" : i + 1}</span><span class="t">${esc(q.text || t("t.no_text"))}</span></button>`;
+      <span class="n">${asked.has(i) ? "✓" : i + 1}</span><span class="t">${rich(q.text || t("t.no_text"))}</span></button>`;
   }).join("") : `<p class="muted small">${t("t.set_empty")}</p>`;
 }

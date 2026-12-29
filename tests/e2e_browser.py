@@ -311,6 +311,22 @@ def run(cdp):
     assert saved["questions"][3]["options"] == ["richtig", "falsch 1", "falsch 2"]
     assert saved["course_id"] == course["id"] and saved["lesson_date"]
 
+    # formulas (KaTeX): the editor preview appears only for questions that contain a formula
+    card4 = "document.querySelectorAll('.qcard')[3]"
+    set_text = (f"const x={card4}.querySelector('[data-f=text]'); x.value=%s;"
+                "x.dispatchEvent(new Event('input',{bubbles:true}))")
+    assert t.js(f"{card4}.querySelector('[data-preview]').hidden")
+    t.js(set_text % json.dumps("Was ist $$\\frac{1}{2}$$ plus $x^2$? Kostet $5 und $6"))
+    t.wait(f"!{card4}.querySelector('[data-preview]').hidden "
+           f"&& {card4}.querySelectorAll('[data-preview] .katex').length === 2")
+    assert "Kostet $5 und $6" in t.js(f"{card4}.querySelector('[data-preview] .q').innerText")
+    t.js(f"{card4}.querySelector('[data-preview]').scrollIntoView({{block:'center'}})")
+    time.sleep(0.5)
+    t.shot("03a_editor_math_preview")
+    t.js(set_text % json.dumps("Neue Frage per Tastatur"))
+    t.wait(f"{card4}.querySelector('[data-preview]').hidden")
+    t.wait("document.querySelector('#saveState').innerText.includes('Gespeichert')")
+
     # copy the set to another course (9a -> 9b) via the editor dialog
     course_b = http("POST", "/api/teacher/courses", {"name": "Physik 9b", "end_date": "2099-07-31"}, token)
     t.cdp.call("Page.reload", session=t.s)

@@ -27,6 +27,7 @@ personenbezogenen Daten.
 | Lehrkraft | Einrichtungs-Link auf den eigenen Geräten öffnen. Kurs anlegen → zeigt den Beitritts-Code, z.B. `KTPHM` | Übersicht → **▶ Stunde starten** |
 | Schüler/in | `<host>/join/KTPHM` in Safari öffnen → Teilen → *Zum Home-Bildschirm* → Symbol öffnen. Bekommt automatisch einen lustigen Nickname | wissma-Symbol öffnen – die Frage erscheint von selbst |
 
+* **Formeln** in Fragen, Antworten und Erklärungen: LaTeX zwischen Dollarzeichen (`$x^2$`, oder `$$…$$` in eigener Zeile), dargestellt mit KaTeX (mitgeliefert, kein CDN). Der Editor zeigt eine Vorschau. CSV- und PDF-Export enthalten den LaTeX-Quelltext.
 * **Fragen** eingeben: im Formular, als Text zum Einfügen (`? Frage`, `+ richtig`, `- falsch`, `> Erklärung`)
   oder mit KI generieren.
 * **Ablauf:** Eine Runde endet nach Ablauf der Zeit, wenn alle geantwortet haben oder die Lehrkraft sie beendet.

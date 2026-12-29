@@ -370,6 +370,7 @@ export const DE: Dict = {
   "t.wrong_placeholder": "Falsche Antwort",
   "t.add_wrong": "+ weitere falsche Antwort",
   "t.expl_placeholder": "Erklärung (optional, wird nach der Auflösung gezeigt)",
+  "t.math_hint": "Formeln: $x^2$ im Text, $$…$$ in eigener Zeile (LaTeX)",
   "t.add_question": "+ Frage",
   "t.kbd_hint_html": "Tipp: <b>Enter</b> springt ins nächste Feld, am Ende entsteht automatisch eine neue Frage. <b>Shift+Enter</b> = Zeilenumbruch. Auf dem iPad kannst du mit dem 🎤 der Tastatur diktieren.",
   "t.src_placeholder": "Fragen hier eintippen oder einfügen …",

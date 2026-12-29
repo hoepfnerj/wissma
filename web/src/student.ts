@@ -1,6 +1,6 @@
 import type { BoardRow, PendingAnswer, StudentDevice, StudentMessage, StudentState } from "./student-types";
 import { installReady, isIOS, isStandalone, onInstallChange, triggerInstall } from "./install";
-import { $, ApiError, LETTERS, LiveSocket, WakeLock, api, applyLang, esc, formatTime, multiline, restoreLang, t, toast } from "./common";
+import { $, ApiError, LETTERS, LiveSocket, WakeLock, api, applyLang, esc, formatTime, rich, restoreLang, t, toast } from "./common";
 
 const DEVICE_KEY = "wissma.device";
 const LANG_KEY = "wissma.lang.student";
@@ -240,7 +240,7 @@ function renderRound(): string {
   const mine = pending && pending.round_id === r.id ? pending.option : r.my_answer;
   const quick = r.kind !== "set";
   const text = r.text
-    ? `<div class="q-text">${multiline(r.text)}</div>`
+    ? `<div class="q-text">${rich(r.text)}</div>`
     : `<div class="q-text board">${t(r.kind === "tf" ? "s.board_question_tf" : "s.board_question")}</div>`;
 
   const options = r.options.map((label: string, i: number) => {
@@ -257,7 +257,7 @@ function renderRound(): string {
     }
     return `<button class="${cls.join(" ")}" data-opt="${i}" ${phase !== "open" ? "disabled" : ""}>
       <span class="letter">${LETTERS[i]}</span>
-      <span class="optlabel">${esc(label)}</span><span class="mark">${mark}</span></button>`;
+      <span class="optlabel">${rich(label)}</span><span class="mark">${mark}</span></button>`;
   }).join("");
 
   let top = `<div class="q-head">${t("s.question_n", { n: r.idx })}</div>`;
@@ -290,7 +290,7 @@ function renderRound(): string {
     }
     top = result + top;
     if (r.explanation) {
-      bottom = `<div class="card explanation"><h3>${t("explanation")}</h3>${multiline(r.explanation)}</div>`;
+      bottom = `<div class="card explanation"><h3>${t("explanation")}</h3>${rich(r.explanation)}</div>`;
     }
   }
 

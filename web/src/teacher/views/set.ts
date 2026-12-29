@@ -1,6 +1,6 @@
 // Question set editor (form and text mode).
 import {
-  $, $$, LANG, esc, t, toast,
+  $, $$, LANG, esc, hasMath, rich, t, toast,
 } from "../../common";
 import { formatHelp, emptyQuestion, fromApi, isComplete, parse, serialize, toApi } from "../../qformat";
 import type { EditorQuestion } from "../../qformat";
@@ -88,6 +88,14 @@ export async function viewSet(id: string | number): Promise<void> {
   wireDayButtons($(".editor-top.meta", view), $<HTMLInputElement>("#date"), (d: string) => { lessonDate = d; changed(); });
 
   // ---------------------------------------------------------- form mode
+  /** Rendered view of a question, shown only while it contains a formula. */
+  function previewHtml(q: EditorQuestion): string {
+    const fields = [q.text, q.explanation, ...q.options];
+    if (!fields.some(hasMath)) return "";
+    const opts = q.options.map((o, k) => (o.trim() ? `<div class="${k === 0 ? "is-correct" : ""}"><span>${k === 0 ? "✓" : "✗"}</span>${rich(o)}</div>` : "")).join("");
+    return `<div class="small muted">${t("t.preview")}</div><p class="q">${rich(q.text)}</p><div class="opts-plain">${opts}</div>${q.explanation.trim() ? `<p class="small">${rich(q.explanation)}</p>` : ""}`;
+  }
+
   function qcard(q: EditorQuestion, i: number): string {
     const wrongSlots = q.options.slice(1);
     return `<div class="card qcard ${isComplete(q) ? "" : "incomplete"}" data-i="${i}">
@@ -104,14 +112,15 @@ export async function viewSet(id: string | number): Promise<void> {
         <input data-f="opt" data-k="${k + 1}" placeholder="${esc(t("t.wrong_placeholder"))}" value="${esc(o)}" lang="${LANG}"></div>`).join("")}
       ${q.options.length < 6 ? `<button class="ghost add-wrong" data-q="addwrong">${t("t.add_wrong")}</button>` : ""}
       <textarea data-f="expl" rows="1" placeholder="${esc(t("t.expl_placeholder"))}" lang="${LANG}">${esc(q.explanation)}</textarea>
+      <div class="math-preview" data-preview ${previewHtml(q) ? "" : "hidden"}>${previewHtml(q)}</div>
     </div>`;
   }
 
   function renderForm(focus?: FocusTarget): void {
     editor.className = "";
     editor.innerHTML = `${questions.map(qcard).join("")}
-      <div class="row"><button class="primary" data-q="add">${t("t.add_question")}</button>
-      <span class="kbd-hint">${t("t.kbd_hint_html")}</span></div>`;
+      <div class="row"><button class="primary" data-q="add">${t("t.add_question")}</button></div>
+      <p class="kbd-hint">${t("t.kbd_hint_html")}<br>${esc(t("t.math_hint"))}</p>`;
     $$<HTMLTextAreaElement>("textarea", editor).forEach(autoGrow);
     if (focus) {
       const card = editor.querySelector(`.qcard[data-i="${focus.i}"]`);
@@ -143,6 +152,10 @@ export async function viewSet(id: string | number): Promise<void> {
     else if (f === "opt") q.options[Number(target.dataset.k)] = target.value;
     if (target.tagName === "TEXTAREA") autoGrow(target as HTMLTextAreaElement);
     updateStatus(card, q);
+    const pv = card.querySelector<HTMLElement>("[data-preview]")!;
+    const html = previewHtml(q);
+    pv.hidden = !html;
+    pv.innerHTML = html;
     changed();
   });
 
@@ -197,6 +210,7 @@ export async function viewSet(id: string | number): Promise<void> {
         <pre>${esc(formatHelp())}</pre>
         <p>${t("t.format_keys_html")}</p>
         <p>${t("t.format_ai")}</p>
+        <p>${esc(t("t.math_hint"))}</p>
       </div></div>`;
     const src = $<HTMLTextAreaElement>("#src");
     const info = $("#parseInfo");

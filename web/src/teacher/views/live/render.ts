@@ -1,6 +1,6 @@
 // Live view: rendering of the current round, side panel and incoming state.
 import {
-  $, LETTERS, esc, formatTime, multiline, t,
+  $, LETTERS, esc, formatTime, rich, t,
 } from "../../../common";
 import { bars, pctCorrect } from "../../bars";
 import { copyJoinBtn } from "../../dialogs";
@@ -60,7 +60,7 @@ export function renderCurrent(L: LiveCtx): void {
     return;
   }
   box.classList.remove("not-started-card");
-  const qtext = r.text ? multiline(r.text) : `<span class="muted">${r.kind === "tf" ? t("letter_tf") : t("quick_abcd")} ${t("t.on_board")}</span>`;
+  const qtext = r.text ? rich(r.text) : `<span class="muted">${r.kind === "tf" ? t("letter_tf") : t("quick_abcd")} ${t("t.on_board")}</span>`;
 
   if (st.phase === "open") {
     const pct = r.expected ? Math.round((r.answered * 100) / r.expected) : 0;
@@ -69,9 +69,9 @@ export function renderCurrent(L: LiveCtx): void {
         : `<span class="live-chip">${t("t.round_running", { n: r.idx })}</span>`}<span class="spacer"></span>
         <span class="big-timer" id="bigTimer"></span></div>
       <p class="q">${qtext}</p>
-      ${r.kind === "set" ? `<div class="opts-plain">${r.options.map((o: string, i: number) => `<div class="${i === r.correct ? "is-correct" : ""}"><span class="letter c${i}">${LETTERS[i]}</span>${esc(o)}</div>`).join("")}</div>`
+      ${r.kind === "set" ? `<div class="opts-plain">${r.options.map((o: string, i: number) => `<div class="${i === r.correct ? "is-correct" : ""}"><span class="letter c${i}">${LETTERS[i]}</span>${rich(o)}</div>`).join("")}</div>`
         : `<p class="muted small">${t("t.mark_correct_hint")}</p>
-           <div class="opts-plain mark-opts">${r.options.map((o: string, i: number) => `<div class="${i === L.quickCorrect ? "is-correct" : ""}" data-mark="${i}"><span class="letter c${i}">${LETTERS[i]}</span>${r.kind === "abcd" ? "" : esc(o)}</div>`).join("")}</div>`}
+           <div class="opts-plain mark-opts">${r.options.map((o: string, i: number) => `<div class="${i === L.quickCorrect ? "is-correct" : ""}" data-mark="${i}"><span class="letter c${i}">${LETTERS[i]}</span>${r.kind === "abcd" ? "" : rich(o)}</div>`).join("")}</div>`}
       <div class="row"><strong style="font-size:1.3rem">${r.answered} / ${r.expected}</strong><span class="muted">${t("t.answers")}</span></div>
       <div class="progress"><div style="width:${pct}%"></div></div>
       <div class="actions">
@@ -123,7 +123,7 @@ export function renderCurrent(L: LiveCtx): void {
     ${selectable ? `<p class="muted small">${t("t.mark_correct_hint")}</p>` : ""}
     <div>${bars(r, { selectable, selected: selectable ? L.quickCorrect : null })}</div>
     ${r.correct !== null ? `<p class="summary-line">${summary}</p>` : ""}${noAnswer}
-    ${r.explanation ? `<div class="card" style="background:#f6f8ff"><strong>${t("explanation")}${revealed ? "" : t("t.expl_on_reveal")}:</strong> ${multiline(r.explanation)}</div>` : ""}
+    ${r.explanation ? `<div class="card" style="background:#f6f8ff"><strong>${t("explanation")}${revealed ? "" : t("t.expl_on_reveal")}:</strong> ${rich(r.explanation)}</div>` : ""}
     <div class="actions">${actions}</div>`;
 }
 
@@ -166,7 +166,7 @@ export function renderSide(L: LiveCtx): void {
   const hist = st.history.slice().reverse();
   $("#history").innerHTML = `<strong>${t("t.history")}</strong>${hist.length ? hist.map((h) => {
     const p = pctCorrect(h);
-    return `<div class="history-row"><span>${h.idx}.</span><span class="t">${esc(h.text || (h.kind === "tf" ? t("quick_tf_short") : t("quick_abcd")))}</span>
+    return `<div class="history-row"><span>${h.idx}.</span><span class="t">${rich(h.text || (h.kind === "tf" ? t("quick_tf_short") : t("quick_abcd")))}</span>
       <span class="muted">${h.answered}/${h.participants}</span><strong>${p === null ? "" : `${p} %`}</strong></div>`;
   }).join("") : `<p class="muted small">${t("t.no_rounds")}</p>`}`;
 }

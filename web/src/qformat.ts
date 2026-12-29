@@ -33,7 +33,7 @@ const AI_FORMAT_DE = `Verwende exakt dieses Format, ohne Nummerierung, ohne Übe
 - falsche Antwort
 > kurze Erklärung, warum die richtige Antwort stimmt
 
-Lass zwischen den Fragen eine Leerzeile. Die falschen Antworten sollen plausibel sein und typische Denkfehler von Schülerinnen und Schülern aufgreifen. Halte alle Antworten etwa gleich lang.`;
+Lass zwischen den Fragen eine Leerzeile. Die falschen Antworten sollen plausibel sein und typische Denkfehler von Schülerinnen und Schülern aufgreifen. Halte alle Antworten etwa gleich lang. Formeln schreibst du in LaTeX zwischen Dollarzeichen, z. B. $x^2$ oder $\\frac{a}{b}$ (eigene Zeile: $$...$$).`;
 
 const FORMAT_HELP_EN = `? What is the unit of force?
 + Newton
@@ -55,7 +55,7 @@ const AI_FORMAT_EN = `Use exactly this format, without numbering, without headin
 - wrong answer
 > short explanation of why the correct answer is right
 
-Leave a blank line between the questions. The wrong answers should be plausible and reflect typical misconceptions of students. Keep all answers about the same length.`;
+Leave a blank line between the questions. The wrong answers should be plausible and reflect typical misconceptions of students. Keep all answers about the same length. Write formulas in LaTeX between dollar signs, e.g. $x^2$ or $\\frac{a}{b}$ (own line: $$...$$).`;
 
 
 // Functions, not constants: the language is only known after sign-in.

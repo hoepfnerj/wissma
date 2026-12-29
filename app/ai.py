@@ -23,11 +23,15 @@ PROMPTS = {
     "de": ("Du bist eine erfahrene Lehrkraft und schreibst Multiple-Choice-Fragen für den Unterricht. "
            "Schreibe auf Deutsch. Jede Frage hat genau eine richtige und 2 bis 5 plausible falsche "
            "Antworten, die typische Denkfehler aufgreifen. Alle Antworten sind etwa gleich lang. "
-           "Die Fragen müssen fachlich korrekt sein; erfinde keine Fakten."),
+           "Die Fragen müssen fachlich korrekt sein; erfinde keine Fakten. "
+           "Formeln schreibst du in LaTeX zwischen Dollarzeichen ($x^2$, eigene Zeile: $$...$$); "
+           "in JSON muss jeder Backslash doppelt geschrieben werden (\"$\\\\frac{a}{b}$\")."),
     "en": ("You are an experienced teacher writing multiple-choice questions for class. Write in "
            "English. Each question has exactly one correct answer and 2 to 5 plausible wrong ones "
            "that reflect typical misconceptions. All answers are about the same length. The "
-           "questions must be factually correct; do not invent facts."),
+           "questions must be factually correct; do not invent facts. Write formulas in LaTeX "
+           "between dollar signs ($x^2$, own line: $$...$$); in JSON every backslash must be "
+           "doubled (\"$\\\\frac{a}{b}$\")."),
 }
 FORMAT = ('Antworte ausschließlich mit JSON der Form {"questions": [{"text": "...", "correct": "...", '
           '"wrong": ["...", "..."], "explanation": "kurze Erklärung"}]}. '

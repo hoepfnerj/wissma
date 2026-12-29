@@ -1,6 +1,6 @@
 // Report of a finished (or running) lesson.
 import {
-  $, LOCALE, esc, formatDate, multiline, t, toast,
+  $, LOCALE, esc, formatDate, rich, t, toast,
 } from "../../common";
 import { bars } from "../bars";
 import { api, app, view } from "../state";
@@ -32,11 +32,11 @@ export async function viewReport(id: number): Promise<void> {
       const pc = r.correct !== null && r.answered ? Math.round(((r.correct_count as number) * 100) / r.answered) : null;
       return `<div class="card report-round">
         <div class="phase-label">${t("t.round_at", { n: r.idx, time: new Date(r.opened_at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) })}</div>
-        <p class="q" style="font-weight:600">${r.text ? multiline(r.text) : `<span class="muted">${r.kind === "tf" ? t("letter_tf") : t("quick_abcd")}</span>`}</p>
+        <p class="q" style="font-weight:600">${r.text ? rich(r.text) : `<span class="muted">${r.kind === "tf" ? t("letter_tf") : t("quick_abcd")}</span>`}</p>
         ${bars(r)}
         <p class="summary-line">${[pc === null ? "" : t("t.pct_correct_html", { pct: pc, cls: pc < 50 ? "pct-low" : "" }), t("t.answered_of", { n: r.answered, total: r.participants })].filter(Boolean).join(" · ")}</p>
         ${r.no_answer.length ? `<p class="muted small">${t("t.no_answer_names", { names: r.no_answer.map(esc).join(", ") })}</p>` : ""}
-        ${r.explanation ? `<p class="small"><strong>${t("explanation")}:</strong> ${multiline(r.explanation)}</p>` : ""}
+        ${r.explanation ? `<p class="small"><strong>${t("explanation")}:</strong> ${rich(r.explanation)}</p>` : ""}
       </div>`;
     }).join("") || `<div class="card empty">${t("t.no_questions_asked")}</div>`}
 

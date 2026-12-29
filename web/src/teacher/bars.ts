@@ -1,6 +1,6 @@
 // Answer distribution bars and percentages (live view and report).
 import {
-  LETTERS, esc, t,
+  LETTERS, rich, t,
 } from "../common";
 
 /** The fields of a live round or a report round that `bars` reads. */
@@ -22,7 +22,7 @@ export function bars(
     const n = counts[i];
     const pct = total ? Math.round((n * 100) / total) : 0;
     const isC = i === correct;
-    const label = r.kind === "abcd" ? "" : esc(o);
+    const label = r.kind === "abcd" ? "" : rich(o);
     return `<div class="bar ${isC ? "correct" : ""} ${selectable ? "selectable" : ""} ${selected === i ? "selected" : ""}" data-mark="${i}">
       <span class="letter c${i}">${LETTERS[i]}</span>
       <div class="bar-body"><div class="bar-label">${label} ${isC ? `<span class="ok-mark">${t("t.correct_mark")}</span>` : ""}</div>
