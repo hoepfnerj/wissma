@@ -216,9 +216,13 @@ scrape_configs:
     static_configs: [{ targets: ["wissma.example.de"] }]
 ```
 
-Nützliche Alarme: `up{job="wissma"} == 0` (Server down), `wissma_process_resident_memory_bytes > 1.5e9`
-(Speicher auf einem 2-GB-Server), `rate(wissma_http_requests_total{status="5xx"}[5m]) > 0` (Fehler),
-`wissma_process_open_fds > 800` (viele Verbindungen). Host-Metriken (Festplatte, gesamter RAM/CPU)
+Fertige Alarmregeln liegen in [`deploy/wissma-alerts.yml`](deploy/wissma-alerts.yml) (in
+`prometheus.yml` unter `rule_files:` eintragen; prüfen mit `promtool check rules`). Sie decken ab:
+Server down oder neu gestartet, 5xx-Fehler, langsame Antworten, Speicher über 1,5 GB (für einen
+2-GB-Server), viele offene Verbindungen (`wissma_process_open_fds > 800`), hohe CPU, große
+Datenbank und fehlschlagende KI-Anfragen. Passe die Schwellwerte an deinen Server an. Ein
+Grafana-Dashboard für dieselben Metriken liegt in
+[`deploy/grafana-dashboard.json`](deploy/grafana-dashboard.json) (Dashboards → New → Import). Host-Metriken (Festplatte, gesamter RAM/CPU)
 liefert der `node_exporter`, nicht wissma. Soll `/metrics` gar nicht aus dem Internet erreichbar
 sein, beschränke den Pfad in Caddy auf deinen Monitoring-Rechner; das Token bleibt als zweite Schicht.
 

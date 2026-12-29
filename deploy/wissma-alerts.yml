@@ -1,0 +1,86 @@
+# Prometheus alert rules for wissma.
+#
+# Add to prometheus.yml:
+#   rule_files:
+#     - /etc/prometheus/wissma-alerts.yml
+#
+# Check with:  promtool check rules wissma-alerts.yml
+#
+# The thresholds (memory, file descriptors, database size) are sized for a 2 GB server
+# and need adjusting for other sizes.
+
+groups:
+  - name: wissma
+    rules:
+      - alert: WissmaDown
+        expr: up{job="wissma"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "wissma is unreachable"
+          description: "Prometheus has not been able to scrape {{ $labels.instance }} for 2 minutes (server down, wrong token or /metrics blocked)."
+
+      - alert: WissmaRestarted
+        expr: changes(wissma_start_time_seconds{job="wissma"}[15m]) > 0
+        labels: { severity: info }
+        annotations:
+          summary: "wissma was restarted"
+          description: "{{ $labels.instance }} restarted within the last 15 minutes (update or crash)."
+
+      - alert: WissmaServerErrors
+        expr: sum by (instance) (rate(wissma_http_requests_total{job="wissma", status="5xx"}[5m])) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "wissma is returning 5xx errors"
+          description: "{{ $labels.instance }}: {{ $value | humanize }} errors/s (status 5xx) for at least 5 minutes."
+
+      - alert: WissmaSlowResponses
+        expr: |
+          sum by (instance) (rate(wissma_http_request_duration_seconds_sum{job="wissma"}[5m]))
+            / sum by (instance) (rate(wissma_http_request_duration_seconds_count{job="wissma"}[5m])) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "wissma is responding slowly"
+          description: "{{ $labels.instance }}: average response time {{ $value | humanizeDuration }} for 10 minutes."
+
+      - alert: WissmaHighMemory
+        expr: wissma_process_resident_memory_bytes{job="wissma"} > 1.5e9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "wissma is using a lot of memory"
+          description: "{{ $labels.instance }}: {{ $value | humanize1024 }}B RSS (limit 1.5 GB on a 2 GB server)."
+
+      - alert: WissmaManyOpenFiles
+        expr: wissma_process_open_fds{job="wissma"} > 800
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "wissma has many open connections"
+          description: "{{ $labels.instance }}: {{ $value }} open file descriptors (sockets included); the usual limit is 1024."
+
+      - alert: WissmaHighCPU
+        expr: rate(wissma_process_cpu_seconds_total{job="wissma"}[5m]) > 0.9
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "wissma is constantly at high CPU"
+          description: "{{ $labels.instance }}: {{ $value | humanizePercentage }} of one core for 15 minutes."
+
+      - alert: WissmaDatabaseLarge
+        expr: wissma_db_size_bytes{job="wissma"} > 2e9
+        for: 1h
+        labels: { severity: info }
+        annotations:
+          summary: "wissma database is large"
+          description: "{{ $labels.instance }}: database including WAL is {{ $value | humanize1024 }}B. Check that the daily clean-up is running (wissma_purged_total)."
+
+      - alert: WissmaAIErrors
+        expr: |
+          sum by (instance) (increase(wissma_ai_requests_total{job="wissma", result="error"}[1h])) > 5
+        labels: { severity: info }
+        annotations:
+          summary: "Question generation (AI) fails often"
+          description: "{{ $labels.instance }}: {{ $value }} failed AI requests in the last hour (check API key, credits or provider)."

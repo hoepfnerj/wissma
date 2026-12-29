@@ -212,9 +212,12 @@ scrape_configs:
     static_configs: [{ targets: ["wissma.example.de"] }]
 ```
 
-Useful alerts: `up{job="wissma"} == 0` (server down), `wissma_process_resident_memory_bytes > 1.5e9`
-(memory on a 2 GB server), `rate(wissma_http_requests_total{status="5xx"}[5m]) > 0` (errors),
-`wissma_process_open_fds > 800` (many connections). Host metrics (disk, total RAM/CPU) come from
+Ready-made alert rules are in [`deploy/wissma-alerts.yml`](deploy/wissma-alerts.yml) (add it under
+`rule_files:` in `prometheus.yml`; check with `promtool check rules`). They cover: server down or
+restarted, 5xx errors, slow responses, memory above 1.5 GB (sized for a 2 GB server), many open
+connections (`wissma_process_open_fds > 800`), high CPU, a large database and failing AI requests.
+Adjust the thresholds to your server. A Grafana dashboard for the same metrics is in
+[`deploy/grafana-dashboard.json`](deploy/grafana-dashboard.json) (Dashboards → New → Import). Host metrics (disk, total RAM/CPU) come from
 the `node_exporter`, not from wissma. To keep `/metrics` off the internet entirely, restrict the path
 to your monitoring host in Caddy and keep the token as a second layer.
 
